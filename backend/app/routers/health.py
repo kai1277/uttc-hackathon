@@ -1,9 +1,14 @@
+import logging
+
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.config import get_settings
 from app.db import get_engine
+
+# uvicorn が設定済みのロガーを使い、Cloud Run のログ（stderr）に確実に出す
+logger = logging.getLogger("uvicorn.error")
 
 router = APIRouter(prefix="/health", tags=["health"])
 
@@ -48,4 +53,16 @@ def health_gemini() -> JSONResponse:
         detail = f"{settings.gemini_model}: {(res.text or '').strip()}"
         return JSONResponse({"status": "ok", "detail": detail})
     except Exception as e:  # noqa: BLE001
+        # 詳細（HTTPステータス・エラーメッセージ・スタックトレース）は内部ログにのみ出す。
+        # 公開レスポンスには例外の型名だけを返す。
+        logger.exception(
+            "Gemini health check failed: model=%s location=%s error=%s "
+            "code=%s status=%s message=%s",
+            settings.gemini_model,
+            settings.google_cloud_location,
+            type(e).__name__,
+            getattr(e, "code", None),
+            getattr(e, "status", None),
+            getattr(e, "message", None),
+        )
         return JSONResponse({"status": "ng", "detail": type(e).__name__}, status_code=503)

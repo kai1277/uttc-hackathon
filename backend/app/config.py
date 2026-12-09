@@ -17,9 +17,11 @@ class Settings(BaseSettings):
     instance_connection_name: str | None = None
 
     # Gemini (Vertex AI)
+    # location は Gemini の接続先。新しいモデルは "global" エンドポイントでのみ提供されることが多い
+    # （Cloud Run/Cloud SQL のリージョンとは別物）。google-genai>=1.x が必要。
     google_cloud_project: str | None = None
-    google_cloud_location: str = "asia-northeast1"
-    gemini_model: str = "gemini-2.5-flash"
+    google_cloud_location: str = "global"
+    gemini_model: str = "gemini-3.5-flash"
 
     # CORS: カンマ区切り（例: https://xxx.vercel.app,http://localhost:5173）
     cors_origins: str = "http://localhost:5173"

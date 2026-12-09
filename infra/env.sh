@@ -9,6 +9,9 @@ export SQL_INSTANCE="furima-db"
 export DB_NAME="furima"
 export DB_USER="furima"
 export RUN_SA_NAME="furima-api-sa"
+# Gemini (Vertex AI)。接続先は Cloud Run のリージョンとは別で、新モデルは global でのみ提供されることが多い
+export GEMINI_MODEL="gemini-3.5-flash"
+export GEMINI_LOCATION="global"
 # Vercel のURL が決まったら入れる（カンマ区切り。*.vercel.app は正規表現で許可済み）
 export CORS_ORIGINS="http://localhost:5173"
 
