@@ -15,8 +15,8 @@
 
 | 対象 | URL |
 | --- | --- |
-| フロントエンド（Vercel） | `https://<TODO>.vercel.app` |
-| バックエンド（Cloud Run） | `https://<TODO>.a.run.app` （`/health`, `/health/db`, `/health/gemini`, `/docs`） |
+| フロントエンド（Vercel） | https://uttc-hackathon-jet.vercel.app |
+| バックエンド（Cloud Run） | https://furima-api-qzr7rlwwba-an.a.run.app （`/health`, `/health/db`, `/health/gemini`, `/docs`） |
 
 ## 技術スタック（要件との対応）
 
