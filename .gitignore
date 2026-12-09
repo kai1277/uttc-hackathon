@@ -35,9 +35,3 @@ dist-ssr
 service-account*.json
 *.pem
 *.key
-
-# 分離前のローカル残骸（バックエンドは uttc-hackathon-backend へ移行済み）
-/backend/
-/infra/
-/ml/
-/frontend/
