@@ -1,21 +1,6 @@
-import { useEffect, useState } from 'react'
+import { HealthCheckPanel } from '@/features/health'
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
-
-type CheckState = 'loading' | 'ok' | 'ng' | 'skipped'
-
-type Check = {
-  label: string
-  path: string
-  state: CheckState
-  detail?: string
-}
-
-const initialChecks: Check[] = [
-  { label: 'Backend (Python / FastAPI on Cloud Run)', path: '/health', state: 'loading' },
-  { label: 'Database (Cloud SQL for PostgreSQL)', path: '/health/db', state: 'loading' },
-  { label: 'AI (Gemini API via Vertex AI)', path: '/health/gemini', state: 'loading' },
-]
+// 開発用ページ: バックエンド疎通確認と、旧トップページにあったプロジェクト情報を表示する。
 
 const stack = [
   ['フロントエンド', 'React + TypeScript (Vite)', 'Vercel'],
@@ -24,7 +9,7 @@ const stack = [
   ['AI API', 'Google Gemini API', 'Vertex AI（Gemini Enterprise Agent Platform）'],
   ['機械学習', 'scikit-learn（教師あり: 価格予測 / 教師なし: クラスタリング）', 'Cloud Run 上で推論'],
   ['CI', 'GitHub Actions', 'lint / build / test'],
-]
+] as const
 
 const requirements = [
   ['ユーザー登録・認証', '実装中'],
@@ -34,45 +19,21 @@ const requirements = [
   ['教師なし学習（商品クラスタリング）', '実装中'],
   ['Gemini API 連携', '疎通確認エンドポイントあり'],
   ['デプロイ（Cloud Run / Vercel / Cloud SQL）', '構成済み'],
-]
+] as const
 
-function App() {
-  const [checks, setChecks] = useState<Check[]>(() =>
-    API_BASE_URL
-      ? initialChecks
-      : initialChecks.map((c) => ({ ...c, state: 'skipped', detail: 'VITE_API_BASE_URL が未設定です' })),
-  )
-
-  useEffect(() => {
-    if (!API_BASE_URL) return
-    initialChecks.forEach((check, i) => {
-      fetch(`${API_BASE_URL}${check.path}`)
-        .then(async (res) => {
-          const body = await res.json().catch(() => ({}))
-          return { ok: res.ok, detail: body.detail ?? body.status ?? res.statusText }
-        })
-        .catch((e: unknown) => ({ ok: false, detail: String(e) }))
-        .then(({ ok, detail }) =>
-          setChecks((cs) =>
-            cs.map((c, j) => (j === i ? { ...c, state: ok ? 'ok' : 'ng', detail } : c)),
-          ),
-        )
-    })
-  }, [])
-
+export function DevHealthRoute() {
   return (
-    <main className="container">
-      <header>
+    <>
+      <div className="page-header">
         <p className="badge">UTTC Hackathon 2026 / AIコース</p>
-        <h1>次世代フリマアプリ</h1>
-        <p className="sub">現在開発中です（Demo Day: 12/12）</p>
-      </header>
+        <h1>疎通確認（開発用）</h1>
+      </div>
 
       <section className="card apology">
         <h2>🙇 レビュアーの皆さまへ</h2>
         <p>
           ご確認いただきありがとうございます。そして、申し訳ありません。
-          現時点ではアプリ本体の機能はまだ完成しておらず、このページだけが表示されています。
+          現時点ではアプリ本体の機能はまだ完成していません。
         </p>
         <p>
           ただし、<strong>指定された技術スタックとデプロイ構成（React → Vercel、
@@ -86,22 +47,7 @@ function App() {
         </p>
       </section>
 
-      <section className="card">
-        <h2>疎通チェック</h2>
-        <ul className="checks">
-          {checks.map((c) => (
-            <li key={c.path}>
-              <span className={`dot ${c.state}`} />
-              <span className="label">{c.label}</span>
-              <span className="state">
-                {{ loading: '確認中…', ok: 'OK', ng: 'NG', skipped: '未設定' }[c.state]}
-              </span>
-              {c.detail && <span className="detail">{c.detail}</span>}
-            </li>
-          ))}
-        </ul>
-        <p className="muted">API: {API_BASE_URL || '(未設定)'}</p>
-      </section>
+      <HealthCheckPanel />
 
       <section className="card">
         <h2>技術スタック / インフラ</h2>
@@ -138,8 +84,6 @@ function App() {
           </tbody>
         </table>
       </section>
-    </main>
+    </>
   )
 }
-
-export default App
