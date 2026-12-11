@@ -272,6 +272,45 @@ try {
     })
   }
 
+  // 確定したバックエンド契約（BE-01-H）での表示。Gemini は設定状態の確認として表示し、実推論の成功を示す文言を出さない
+  const READ_LABELS = `[...document.querySelectorAll('.checks li .label')].map((el) => el.innerText)`
+  const INFERENCE_SUCCESS_WORDING = [
+    'AI (Gemini API',
+    'Gemini API へ',
+    '各サービスと通信できている',
+    '推論に成功',
+    '推論が成功',
+    '生成に成功',
+  ]
+  const CONFIRMED_DETAILS = ['Database available', 'Database unavailable', 'Gemini configured', 'Gemini not configured']
+  const assertConfirmedContractView = async (p) => {
+    const labels = await page.evaluate(READ_LABELS)
+    assert.equal(labels.length, 3)
+    assert.ok(labels[2].includes('Gemini設定確認'), `Gemini 行の表示名: ${labels[2]}`)
+    assert.ok(labels[2].includes('設定状態のみ確認します。実際のAI推論の動作確認ではありません。'))
+    for (const w of INFERENCE_SUCCESS_WORDING) assert.ok(!p.text.includes(w), `実推論の成功を示す文言: ${w}`)
+    // 本番ビルドではバックエンドの detail（契約の固定文言も含む）を表示しない
+    for (const d of CONFIRMED_DETAILS) assert.ok(!p.text.includes(d), `detail が表示されている: ${d}`)
+  }
+
+  await test('確定契約 200（DB 利用可能・Gemini 設定済み）→ OK、Gemini は設定確認として表示', async () => {
+    mock.setScenario('confirmed-ok')
+    await open(page, healthUrl)
+    const p = await waitFor(page, settled)
+    assert.deepEqual(p.checks.map((c) => c.state), ['ok', 'ok', 'ok'])
+    assert.ok(p.checks.every((c) => c.message === ''), JSON.stringify(p.checks))
+    await assertConfirmedContractView(p)
+  })
+
+  await test('確定契約 503（DB 利用不可・Gemini 未設定）→ NG（HTTP 503）、detail を表示しない', async () => {
+    mock.setScenario('confirmed-ng')
+    await open(page, healthUrl)
+    const p = await waitFor(page, settled)
+    assert.deepEqual(p.checks.map((c) => c.state), ['ok', 'ng', 'ng'])
+    assert.ok(p.checks.slice(1).every((c) => c.message.includes('HTTP 503')), JSON.stringify(p.checks))
+    await assertConfirmedContractView(p)
+  })
+
   await test('/dev/health への直接アクセスと再読み込み（SPA リライト経由）', async () => {
     mock.setScenario('normal')
     await open(page, healthUrl)

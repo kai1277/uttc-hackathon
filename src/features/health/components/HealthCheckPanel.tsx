@@ -20,7 +20,15 @@ export function HealthCheckPanel() {
         {results.map((c) => (
           <li key={c.path} data-state={c.state}>
             <span className={`dot ${c.state}`} />
-            <span className="label">{c.label}</span>
+            <span className="label">
+              {c.label}
+              {c.note && (
+                <>
+                  <br />
+                  <small className="note">{c.note}</small>
+                </>
+              )}
+            </span>
             <span className="state">{stateLabels[c.state]}</span>
             {c.message && <span className="detail">{c.message}</span>}
           </li>

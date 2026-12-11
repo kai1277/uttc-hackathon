@@ -17,7 +17,7 @@ const requirements = [
   ['商品購入', '実装中'],
   ['教師あり学習（価格予測）', '実装中'],
   ['教師なし学習（商品クラスタリング）', '実装中'],
-  ['Gemini API 連携', '疎通確認エンドポイントあり'],
+  ['Gemini API 連携', '設定状態の確認エンドポイントあり（推論の動作確認は未実施）'],
   ['デプロイ（Cloud Run / Vercel / Cloud SQL）', '構成済み'],
 ] as const
 
@@ -38,7 +38,8 @@ export function DevHealthRoute() {
         <p>
           ただし、<strong>指定された技術スタックとデプロイ構成（React → Vercel、
           Python → Cloud Run、DB → Cloud SQL、Gemini API）はすべて揃えており</strong>、
-          下の「疎通チェック」で実際に各サービスと通信できていることを確認できます。
+          下の「疎通チェック」でバックエンド・DB との通信と、Gemini の設定状態を確認できます
+          （Gemini は設定状態のみの確認で、実際の AI 推論は行いません）。
         </p>
         <p>
           ユーザー登録・出品・購入、そして機械学習機能（教師あり・教師なし）は

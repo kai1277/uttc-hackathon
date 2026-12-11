@@ -12,9 +12,26 @@ const json = (res, status, body) => {
   res.end(typeof body === 'string' ? body : JSON.stringify(body))
 }
 
+// 確定したバックエンド契約（BE-01-H）の detail
+const CONFIRMED_DETAIL = {
+  '/health/db': { ok: 'Database available', ng: 'Database unavailable' },
+  '/health/gemini': { ok: 'Gemini configured', ng: 'Gemini not configured' },
+}
+
 const scenarios = {
-  normal: (_req, res) =>
-    json(res, 200, { status: 'ok', detail: `PostgreSQL 16.16 on x86_64 ${DIAG_MARKER}` }),
+  // detail に診断文字列の目印を含めた 200（本番ビルドで detail を表示しないことの検証用）
+  normal: (_req, res) => json(res, 200, { status: 'ok', detail: `internal diagnostic ${DIAG_MARKER}` }),
+  // 確定契約どおりの 200: /health/db・/health/gemini は契約の detail、/health は status のみ
+  'confirmed-ok': (_req, res, path) => {
+    const detail = CONFIRMED_DETAIL[path]?.ok
+    json(res, 200, detail ? { status: 'ok', detail } : { status: 'ok' })
+  },
+  // 確定契約どおりの 503（DB 利用不可・Gemini 未設定）。/health は 200 のまま
+  'confirmed-ng': (_req, res, path) => {
+    const detail = CONFIRMED_DETAIL[path]?.ng
+    if (detail) json(res, 503, { status: 'ng', detail })
+    else json(res, 200, { status: 'ok' })
+  },
   'no-fields': (_req, res) => json(res, 200, {}),
   'ok-true': (_req, res) => json(res, 200, { ok: true }),
   // バックエンドの契約どおりの失敗（503 + status: "ng"）。detail に診断文字列を含める

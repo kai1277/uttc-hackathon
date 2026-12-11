@@ -76,7 +76,25 @@ try {
 
   await test('getHealth 200 正常: detail を持つ定義済みオブジェクト', async () => {
     const data = await getHealth('/s/normal/health')
-    assert.ok(data.detail?.includes('PostgreSQL'))
+    assert.ok(data.detail?.includes(DIAG_MARKER))
+  })
+
+  await test('getHealth 確定契約 200（DB 利用可能・Gemini 設定済み）: 契約の detail を返す', async () => {
+    assert.deepEqual(await getHealth('/s/confirmed-ok/health/db'), { detail: 'Database available' })
+    assert.deepEqual(await getHealth('/s/confirmed-ok/health/gemini'), { detail: 'Gemini configured' })
+  })
+
+  await test('getHealth 確定契約 503（DB 利用不可・Gemini 未設定）: ApiError(503)、公開文言に detail を含まない', async () => {
+    for (const [path, detail] of [
+      ['/s/confirmed-ng/health/db', 'Database unavailable'],
+      ['/s/confirmed-ng/health/gemini', 'Gemini not configured'],
+    ]) {
+      const error = await rejection(getHealth(path))
+      assert.ok(error instanceof ApiError, path)
+      assert.equal(error.status, 503)
+      assert.equal(getPublicErrorMessage(error), 'サーバーがエラーを返しました（HTTP 503）')
+      assert.ok(!`${error.message} ${getPublicErrorMessage(error)}`.includes(detail), path)
+    }
   })
 
   await test('getHealth 200 detail/status なし: {} を返す（成功扱い）', async () => {

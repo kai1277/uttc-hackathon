@@ -1,11 +1,13 @@
 export type HealthCheckTarget = {
   label: string
   path: string
+  /** 確認範囲の補足（画面に表示する固定文言）。 */
+  note?: string
 }
 
 /** ヘルスチェック API の成功データ。HTTP 2xx なら補足情報の有無に関わらず必ず返る。 */
 export type HealthCheckData = {
-  /** バックエンドが返した補足情報（detail / status）。診断情報を含むため開発時のみ表示する。 */
+  /** バックエンドが返した補足情報（detail / status）。診断情報を含みうるため開発時のみ表示する。 */
   detail?: string
 }
 

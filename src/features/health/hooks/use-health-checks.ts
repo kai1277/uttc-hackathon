@@ -6,8 +6,14 @@ import type { HealthCheckResult, HealthCheckTarget } from '../types'
 
 export const healthCheckTargets: HealthCheckTarget[] = [
   { label: 'Backend (Python / FastAPI on Cloud Run)', path: '/health' },
+  // DB の利用可能状態のみを確認する（バージョン等の情報は返らない）
   { label: 'Database (Cloud SQL for PostgreSQL)', path: '/health/db' },
-  { label: 'AI (Gemini API via Vertex AI)', path: '/health/gemini' },
+  // Gemini は設定状態のみを確認する。実際の推論・文章生成は行わず、その成功も保証しない
+  {
+    label: 'Gemini設定確認（Vertex AI）',
+    path: '/health/gemini',
+    note: '設定状態のみ確認します。実際のAI推論の動作確認ではありません。',
+  },
 ]
 
 export function useHealthChecks() {
@@ -39,7 +45,7 @@ export function useHealthChecks() {
       return { ...target, state: 'ng', message }
     }
     if (query.isSuccess) {
-      // バックエンドの補足情報は診断情報（DB バージョン等）を含むため、開発時のみ表示する
+      // バックエンドの補足情報（detail）は公開画面に表示しない方針のため、開発時のみ表示する
       return { ...target, state: 'ok', message: env.isDevelopment ? query.data.detail : undefined }
     }
     return { ...target, state: 'loading' }
