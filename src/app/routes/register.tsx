@@ -1,6 +1,15 @@
-import { PagePlaceholder } from '@/components/ui/PagePlaceholder'
+import { GuestOnly, RegisterForm } from '@/features/auth'
 
-// ユーザー登録。auth feature 実装時に置き換える。
+// ユーザー登録（Firebase アカウントの作成まで。アプリ側ユーザーの登録は ARCH-01 確定後）。
 export function RegisterRoute() {
-  return <PagePlaceholder title="ユーザー登録" />
+  return (
+    <section>
+      <div className="page-header">
+        <h1>ユーザー登録</h1>
+      </div>
+      <GuestOnly>
+        <RegisterForm />
+      </GuestOnly>
+    </section>
+  )
 }

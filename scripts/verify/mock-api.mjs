@@ -81,6 +81,20 @@ const scenarios = {
     const timer = setTimeout(() => json(res, 200, { status: 'ok' }), 1500)
     res.on('close', () => clearTimeout(timer))
   },
+  // 認証付きリクエストの検証用。受け取った Authorization はレスポンスに含めず、リクエスト記録（requests）で確認する
+  'auth-echo': (_req, res) => json(res, 200, { ok: true }),
+  // ?to= の URL へ 307 でリダイレクトする
+  redirect: (_req, res, _path, url) => {
+    res.writeHead(307, { Location: url.searchParams.get('to') ?? '/' })
+    res.end()
+  },
+  // 認証エラー（共通エラー形式は未確定のため、診断文字列入りの JSON を返す）
+  'auth-401': (_req, res) => json(res, 401, { detail: `Token expired for uid-secret ${DIAG_MARKER}` }),
+  'auth-401-slow': (_req, res) => {
+    const timer = setTimeout(() => json(res, 401, { detail: `Token expired ${DIAG_MARKER}` }), 300)
+    res.on('close', () => clearTimeout(timer))
+  },
+  'auth-403': (_req, res) => json(res, 403, { detail: `Forbidden: role check failed ${DIAG_MARKER}` }),
 }
 
 export async function startMockApi() {
@@ -92,7 +106,8 @@ export async function startMockApi() {
     const url = new URL(req.url ?? '/', 'http://mock.local')
     res.setHeader('Access-Control-Allow-Origin', '*')
     if (req.method === 'OPTIONS') {
-      res.setHeader('Access-Control-Allow-Headers', '*')
+      // Authorization はワイルドカード（*）の対象外のため、要求されたヘッダーをそのまま許可する
+      res.setHeader('Access-Control-Allow-Headers', req.headers['access-control-request-headers'] ?? '*')
       res.writeHead(204)
       res.end()
       return
@@ -104,7 +119,14 @@ export async function startMockApi() {
       name = m[1]
       path = m[2]
     }
-    const record = { scenario: name, path, search: url.search, aborted: false }
+    // authorization: 受け取った Authorization ヘッダー（なければ null）。検証用のダミートークンのみを扱う
+    const record = {
+      scenario: name,
+      path,
+      search: url.search,
+      aborted: false,
+      authorization: req.headers.authorization ?? null,
+    }
     requests.push(record)
     res.on('close', () => {
       if (!res.writableEnded) record.aborted = true
