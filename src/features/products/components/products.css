@@ -1,0 +1,77 @@
+/* products feature 専用のスタイル。クラス名は product- で始め、他の画面に影響させない。 */
+
+/* ---- 検索フォーム ---- */
+.product-search {
+  display: grid; grid-template-columns: 1fr; gap: 12px;
+}
+.product-search-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.product-search-field label { font-size: 0.85rem; font-weight: 600; color: #59636e; }
+.product-search-keyword-row { display: flex; gap: 8px; }
+.product-search input,
+.product-search select {
+  font: inherit; padding: 6px 10px; border: 1px solid #c4c9cf; border-radius: 8px; background: #fff;
+  min-width: 0;
+}
+.product-search input { flex: 1; }
+.product-search button,
+.product-empty button { font: inherit; padding: 6px 14px; border-radius: 8px; cursor: pointer; }
+.product-search button[type='submit'] { background: #2f5bd3; color: #fff; border: 1px solid #2f5bd3; }
+.product-button-secondary { background: #fff; color: #1f2328; border: 1px solid #c4c9cf; }
+.product-search-actions { display: flex; align-items: flex-end; }
+@media (min-width: 720px) {
+  .product-search { grid-template-columns: 2fr 1fr 1fr auto; align-items: end; }
+}
+
+.product-result-count { margin: 0 0 12px; font-weight: 600; }
+.product-result-keyword { font-weight: 400; color: #59636e; margin-left: 4px; word-break: break-all; }
+.product-status { color: #59636e; padding: 16px 0; margin: 0; }
+.product-empty p { margin: 0 0 8px; }
+.product-empty .muted { margin: 0 0 12px; }
+
+/* ---- 一覧グリッド・商品カード ---- */
+.product-grid {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px;
+}
+@media (min-width: 720px) {
+  .product-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
+}
+.product-card {
+  display: flex; flex-direction: column; height: 100%;
+  background: #fff; border: 1px solid #e3e6ea; border-radius: 12px; overflow: hidden;
+  color: inherit; text-decoration: none;
+}
+.product-card:hover { border-color: #2f5bd3; }
+.product-card:focus-visible { outline: 3px solid #2f5bd3; outline-offset: 2px; }
+.product-card-body { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 12px; }
+.product-card-title { font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.product-card-price { font-size: 1.1rem; font-weight: 700; }
+.product-card-category { color: #59636e; font-size: 0.8rem; }
+
+/* ---- 画像 ---- */
+.product-image {
+  display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; background: #f0f1f3;
+}
+.product-image--empty {
+  display: flex; align-items: center; justify-content: center; color: #8c959f; font-size: 0.9rem;
+}
+
+/* ---- 商品詳細 ---- */
+.product-back { margin: 0 0 12px; }
+.product-detail { display: grid; grid-template-columns: 1fr; gap: 20px; }
+@media (min-width: 720px) {
+  .product-detail { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; }
+}
+.product-gallery-main { border-radius: 8px; }
+.product-gallery-thumbs { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.product-gallery-thumb {
+  width: 64px; padding: 0; border: 2px solid transparent; border-radius: 6px; overflow: hidden;
+  background: none; cursor: pointer;
+}
+.product-gallery-thumb[aria-pressed='true'] { border-color: #2f5bd3; }
+.product-gallery-thumb:focus-visible { outline: 3px solid #2f5bd3; outline-offset: 2px; }
+.product-detail-category { margin: 0; color: #59636e; font-size: 0.9rem; }
+.product-detail-title { font-size: 1.6rem; line-height: 1.4; margin: 4px 0 8px; overflow-wrap: anywhere; }
+.product-detail-price { font-size: 1.6rem; font-weight: 700; margin: 0 0 16px; }
+.product-detail-description h2 { font-size: 1rem; }
+.product-detail-description p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -331,8 +331,10 @@ try {
     const AUTH_UNAVAILABLE = '現在ログイン機能を利用できません'
     const routes = [
       ['/', '商品一覧'],
-      ['/products/42', 'productId: 42'],
-      ['/products/new', AUTH_UNAVAILABLE],
+      // 商品詳細（FE-03）: モックの商品 ID は詳細を表示し、UUID でない ID は「見つかりません」を表示する
+      ['/products/0b9f3c2e-7a41-4d6b-9c1e-2f8a5d3b6c01', 'Python入門 教科書'],
+      ['/products/42', '商品が見つかりません'],
+      ['/products/new', '商品出品'],
       ['/login', 'ログイン'],
       ['/register', 'ユーザー登録'],
       ['/mypage', AUTH_UNAVAILABLE],
