@@ -584,13 +584,18 @@ try {
   await test('既存ルートに回帰がない（/dev/health・/products/new・404）', async () => {
     const routes = [
       ['/dev/health', '疎通確認（開発用）'],
-      ['/products/new', '商品出品'],
+      // 商品出品は認証ガードの対象（FE-02 × FE-03 統合後）: Firebase 未設定のこのビルドではログイン画面へ移動する
+      ['/products/new', '現在ログイン機能を利用できません', '/login'],
       ['/login', 'ログイン'],
       ['/no-such-page', 'ページが見つかりません'],
     ]
-    for (const [path, expected] of routes) {
+    for (const [path, expected, expectedPath = path] of routes) {
       await open(page, `${baseUrl}${path}`)
-      await waitFor(page, `document.querySelector('main')?.innerText ?? ''`, (t) => t.includes(expected))
+      await waitFor(
+        page,
+        `({ path: location.pathname, text: document.querySelector('main')?.innerText ?? '' })`,
+        (p) => p.path === expectedPath && p.text.includes(expected),
+      )
       const header = await page.evaluate(`document.querySelector('header nav')?.innerText ?? ''`)
       assert.ok(header.includes('ホーム'), `${path}: ヘッダーが表示されない`)
     }

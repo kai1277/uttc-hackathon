@@ -334,14 +334,15 @@ try {
       // 商品詳細（FE-03）: モックの商品 ID は詳細を表示し、UUID でない ID は「見つかりません」を表示する
       ['/products/0b9f3c2e-7a41-4d6b-9c1e-2f8a5d3b6c01', 'Python入門 教科書'],
       ['/products/42', '商品が見つかりません'],
-      ['/products/new', '商品出品'],
+      // 商品出品も認証ガードの対象（FE-02 × FE-03 統合後）: 未ログインではログイン画面へ移動する
+      ['/products/new', AUTH_UNAVAILABLE, '/login'],
       ['/login', 'ログイン'],
       ['/register', 'ユーザー登録'],
       ['/mypage', AUTH_UNAVAILABLE],
       ['/transactions/7', AUTH_UNAVAILABLE],
       ['/no-such-page', 'ページが見つかりません'],
     ]
-    for (const [path, expected] of routes) {
+    for (const [path, expected, expectedPath] of routes) {
       await open(page, `${configured.baseUrl}${path}`)
       const start = Date.now()
       let text = ''
@@ -351,6 +352,9 @@ try {
         await delay(50)
       }
       assert.ok(text.includes(expected), `${path}: 「${expected}」が表示されない`)
+      if (expectedPath) {
+        assert.equal(await page.evaluate('location.pathname'), expectedPath, `${path}: 遷移先のパス`)
+      }
       const header = await page.evaluate(`document.querySelector('header nav')?.innerText ?? ''`)
       assert.ok(header.includes('疎通確認'), `${path}: ヘッダーが表示されない`)
     }
