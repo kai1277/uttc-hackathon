@@ -1,6 +1,15 @@
-import { PagePlaceholder } from '@/components/ui/PagePlaceholder'
+import { GuestOnly, LoginForm } from '@/features/auth'
 
-// ログイン。auth feature 実装時に置き換える。
+// ログイン。ログイン済みなら GuestOnly が戻り先（なければホーム）へ移動する。
 export function LoginRoute() {
-  return <PagePlaceholder title="ログイン" />
+  return (
+    <section>
+      <div className="page-header">
+        <h1>ログイン</h1>
+      </div>
+      <GuestOnly>
+        <LoginForm />
+      </GuestOnly>
+    </section>
+  )
 }
