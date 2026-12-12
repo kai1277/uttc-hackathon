@@ -1,15 +1,17 @@
-import { Link } from 'react-router'
-import { PagePlaceholder } from '@/components/ui/PagePlaceholder'
-import { paths } from '@/config/paths'
+import { ProductListView } from '@/features/products'
 
-// ホーム・商品一覧（検索を含む）。products feature 実装時に置き換える。
+// ホーム・商品一覧（検索・絞り込み・並び替えを含む）。
 export function HomeRoute() {
   return (
-    <PagePlaceholder title="商品一覧">
-      <p>
-        バックエンドとの疎通状況は <Link to={paths.devHealth.getHref()}>疎通確認ページ</Link>{' '}
-        で確認できます。
-      </p>
-    </PagePlaceholder>
+    <>
+      <div className="page-header">
+        <h1>商品一覧</h1>
+        {/* 【暫定】正式な商品 API に接続するまではモックデータを表示しているため明示する（API 接続時に削除） */}
+        <p className="sub" role="note">
+          表示している商品は画面確認用のサンプルデータです。実際には出品されていません。
+        </p>
+      </div>
+      <ProductListView />
+    </>
   )
 }
