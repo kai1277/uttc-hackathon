@@ -57,13 +57,14 @@
 | フレームワーク | React 19 + TypeScript + Vite |
 | Lint | oxlint（`.oxlintrc.json`） |
 | Node | CI は Node 22 |
-| 環境変数 | `VITE_API_BASE_URL`（バックエンドの URL、末尾スラッシュなし） |
+| 環境変数 | `VITE_API_BASE_URL`（バックエンドの URL、末尾スラッシュなし）、`VITE_FIREBASE_*`（Firebase の公開クライアント設定 4 つ。README「認証」参照） |
 | ルーティング | React Router v7（`react-router`） |
 | サーバー状態 | TanStack Query v5 |
+| 認証 | Firebase Authentication（`firebase` 12.x。13.x は Node 24.12 以上が必要で CI の Node 22 と合わないため。既知の依存リスクは README「既知の依存関係のリスク」参照） |
 
 ```bash
 npm ci                       # package-lock.json どおりにインストール
-cp .env.example .env.local   # VITE_API_BASE_URL を設定
+cp .env.example .env.local   # VITE_API_BASE_URL（と、認証を使う場合は VITE_FIREBASE_*）を設定
 npm run dev                  # http://localhost:5173（疎通確認は /dev/health）
 npm run lint                 # oxlint
 npm run build                # tsc -b && vite build
@@ -72,9 +73,11 @@ npm run build                # tsc -b && vite build
 node scripts/verify/api-client.verify.mjs   # 共通 API クライアント・health API 層
 node scripts/verify/health-ui.verify.mjs    # /dev/health 画面・各ルート（ローカルの Google Chrome が必要。CHROME_PATH で指定可）
 node scripts/verify/error-ui.verify.mjs     # ErrorMessage / RouteErrorBoundary が生のエラーを表示しないこと
+node scripts/verify/auth-session.verify.mjs # 認証付きリクエスト・セッション切替・認証操作の競合・ログアウト失敗・Mutation のセッション照合・認証エラー文言（Firebase には接続しない）
+node scripts/verify/auth-ui.verify.mjs      # ログイン・登録・ログアウト・認証ガード・本番ビルドの内容（Chrome が必要。認証基盤はフェイク）
 ```
 
-**検証（必須）:** 実装完了時は `npm run lint` と `npm run build` を実行し、両方が通ることを確認する（CI と同じ内容）。`lib/`・`components/ui/ErrorMessage.tsx`・`components/errors/`・health feature を変更した場合は、上記の検証スクリプトも実行する。
+**検証（必須）:** 実装完了時は `npm run lint` と `npm run build` を実行し、両方が通ることを確認する（CI と同じ内容）。`lib/`・`components/ui/ErrorMessage.tsx`・`components/errors/`・health feature を変更した場合は、上記の検証スクリプトも実行する。`lib/api-client.ts`・`app/router.tsx`・`components/layout/`・auth feature を変更した場合は、auth の 2 つの検証スクリプトも実行する。
 
 ---
 
@@ -105,7 +108,7 @@ src/
 - feature 固有の API・components・hooks・types は各 feature 内で管理する。
 - `src/types/` には**複数 feature で使用する型のみ**を置く。1 つの feature でしか使わない型は feature 内に置く。
 - feature の外部公開は `features/<feature>/index.ts` 経由とし、他 feature の内部ファイルを直接 import しない。
-- 共通基盤（FE-01）として `app/`・`components/`・`config/`・`lib/`・`utils/` と、バックエンド疎通確認の `features/health`（画面は `/dev/health`）が実装済み。`hooks/`・`types/` はまだ無い。ディレクトリは必要になったタスクで作成する（空ディレクトリを先回りで作らない）。
+- 共通基盤（FE-01）として `app/`・`components/`・`config/`・`lib/`・`utils/` と、バックエンド疎通確認の `features/health`（画面は `/dev/health`）が実装済み。認証基盤（FE-02）として `features/auth` が実装済み（Firebase SDK を使うのは `features/auth/lib/firebase-adapter.ts` のみ）。`hooks/`・`types/` はまだ無い。ディレクトリは必要になったタスクで作成する（空ディレクトリを先回りで作らない）。
 - import は `@/` エイリアス（`src/` を指す）を使う。
 
 ### 並列開発のルール（feature 単位）
@@ -121,8 +124,21 @@ src/
 - API のベース URL は `config/` で `import.meta.env.VITE_API_BASE_URL` から読み込み、各所でハードコードしない。
 - **共通 API クライアント（`lib/api-client.ts`）の戻り値は `unknown`。** `features/<feature>/api/` で型ガード（`utils/type-guards.ts` の `isRecord` 等）によりレスポンスの構造を検証し、具体的な型に絞り込んでから返す。未検証の値を `as T` 等で任意の型に変換しない（スキーマライブラリの追加は要相談）。
 - レスポンスボディの期待値を `responseBody` で指定する。既定の `'json'` は空ボディ・非 JSON・壊れた JSON を `ApiResponseFormatError`（契約違反）にする。204 や空ボディが正当な API は `'json-optional'`（空なら `undefined`）または `'none'` を使う。
-- 失敗はエラークラスで区別する: `ApiError`（HTTP 2xx 以外）/ `ApiNetworkError`（接続失敗）/ `ApiResponseFormatError`（形式不正）/ `ApiAbortError`（キャンセル）/ `ApiConfigError`（接続先未設定）。
+- 失敗はエラークラスで区別する: `ApiError`（HTTP 2xx 以外）/ `ApiNetworkError`（接続失敗）/ `ApiResponseFormatError`（形式不正）/ `ApiAbortError`（キャンセル）/ `ApiConfigError`（接続先が未設定 `reason: 'missing'`／不正 `'invalid'`。ベース URL は http/https のみで、クエリ・フラグメント・ユーザー名・パスワードを含められない）/ `ApiAuthError`（認証付きリクエストを送れない。未ログイン・送信先不正等）。
 - queryFn では TanStack Query から渡される `signal` を API 関数に渡す。キャンセル（`ApiAbortError`）を通信エラーとして表示しない。
+
+### 認証付きリクエストとユーザー固有のキャッシュ（FE-02）
+- **認証付き API は `{ auth: true }` で明示する**（例: `apiClient.get('/api/me', { auth: true, signal })`）。指定したリクエストだけに `Authorization: Bearer <Firebase ID Token>` が付く。公開 API には付けない。
+- `headers` で `Authorization` を直接指定しない（`auth` の有無に関わらず送信せず `ApiAuthError('forbidden-header')` になる）。
+- 認証付きリクエストは、`VITE_API_BASE_URL` と同じオリジン・同じベースパス配下にのみ送られる。本番は https 必須（http は開発時の localhost / 127.0.0.1 / [::1] のみ）、URL 内のユーザー名・パスワードは拒否、リダイレクトは追従しない（`ApiNetworkError`）。違反時は送信せず `ApiAuthError('untrusted-target')`。
+- **ユーザー固有のクエリは queryKey に Firebase UID を含める**（例: `['users', 'me', uid]`）。uid は `useAuth().user?.uid` から取得し、`enabled` は `status === 'signed-in'` のときだけにする。アプリ内部のユーザー ID（UUID）は Firebase UID とは別物として扱う。
+- ログイン・ログアウト・ユーザー切替・同じ UID の再ログイン・他タブでの変更のたびに認証セッションが切り替わり、旧セッションの通信は中断、実行中のクエリはキャンセル、QueryClient のキャッシュ（クエリ・mutation）は全て除去される。ID トークンの更新だけでは切り替わらない。
+- 旧セッションの認証付きリクエストは、完了しても `ApiAbortError` になる（成功・`ApiError` として返らない）。mutation の `onError` 等で `ApiAbortError` を通信エラーとして表示しない。キャッシュ更新は UID を含む queryKey に対して行う。
+- ログアウトは開始時点で旧セッションの通信中断・キャッシュ除去を行い、完了まで `status: 'signing-out'`、Firebase のログアウトを確認できなければ `'sign-out-failed'`（再試行を促す）になる。どちらの状態でも認証付き通信は `ApiAuthError('no-session')`、保護画面は表示しない（`RequireAuth`／`GuestOnly` がログアウト状況を表示する）。
+- ログイン・登録・ログアウトは同時に 1 つだけ（実行中に別の操作を始めると `AuthBusyError`）。Provider の停止・ユーザーの切替などで無効になった操作の結果は `AuthOperationCancelledError` になるため、画面ではエラー表示・画面遷移をしない（`isAuthOperationCancelled` で判定）。
+- 認証セッションの所有者は `AuthProvider` の session-manager。api-client への登録は `registerAuthSessionProvider()` の戻り値（`unregister`）で行い、置き換えられた古い登録の解除は新しい登録に影響しない。別の登録に置き換えられた時点で旧 manager には同期的に通知され、旧セッションの通信・認証操作・購読はその場で無効になる。認証状態の通知は、受信時の Firebase の `currentUser` と一致する場合だけ反映する（遅れて届いた古い通知は無視）。直接呼び出さない（`features/auth` の内部で行う）。
+- 401 / 403 の自動リトライ・自動ログアウトはしない（`ApiError` のまま返る。方針は ARCH-01 の確定後に決める）。
+- 認証エラーの表示は `features/auth` の固定文言を使い、Firebase の `error.message`・エラーコード・入力値を表示・出力しない。ID トークン・パスワードを URL・ログ・例外メッセージに含めない。
 
 ### エラー表示と診断情報
 - **公開画面に生の例外メッセージ・スタックトレース・バックエンドの診断文字列（`ApiError.body`、エラーレスポンスの `detail` 等）を表示しない。** 表示する文言は `lib/error-message.ts` の `getPublicErrorMessage()`（固定文言＋必要に応じて HTTP ステータス）または `components/ui/ErrorMessage` を使う。
@@ -140,12 +156,18 @@ src/
 ### 後続タスクで対応必須の事項（FE-01 レビューからの引き継ぎ）
 以下は未対応。該当タスクでは必ず対応し、方式・形式は独断で決めずユーザーに確認する。
 
-- **FE01-04 認証とキャッシュのセッション境界**（認証機能の実装時）
-  - 認証付きリクエストを明示する（全リクエストに一律で認証情報を付けない。`setRequestHeadersResolver` の扱いを含めて設計する）
-  - 認証情報の送信先オリジンを検証する（`VITE_API_BASE_URL` 以外に送らない）
-  - 認証付き通信のリダイレクト方針を決める
-  - ユーザー単位の Query Key にする（ユーザー間でキャッシュを共有しない）
-  - ログアウト・アカウント切替時に通信をキャンセルし、キャッシュを除去する
+#### 認証付き Mutation のセッション照合（FE-02-R1 / R2）
+認証付き Mutation（今後の出品・取引・プロフィール更新等）は、**ユーザー操作の時点**のセッションを捕捉し、通信と副作用の前に照合する。`useAuth()` の `captureSession()` / `isCurrentSession(ref)` を使う（実装例は `features/auth/index.ts` のコメント）。`mutate` の呼び出しから `onMutate`・`mutationFn` の実行までには非同期の境界があり、その間にセッションが切り替わりうるため、`onMutate` で捕捉してはいけない。
+1. `mutate` / `mutateAsync` を呼ぶ直前に `captureSession()` を実行し、戻り値（`AuthSessionRef`。UID とセッション世代のみで秘密情報を含まない）と業務入力を **variables** として渡す（例: `mutate({ session, input })`）。`null`（未ログイン・ログアウト中等）なら開始しない。
+2. `onMutate` では variables の開始セッションを使い、`captureSession()` で捕捉し直さない。副作用の前と、`await` の後に照合する。
+3. `mutationFn` は認証付き通信の直前に `isCurrentSession(session)` を照合し、`false` なら `ApiAbortError` を投げる。照合と `apiClient` の呼び出しの間に `await` を挟まない（通信の前に別の非同期処理をする場合は、その完了後に照合する）。
+4. `onSuccess` / `onError` / `onSettled` でも variables の同じ開始セッションを照合し、`false` なら何もしない。コールバック内で `await` した場合は、その後の副作用の直前にも再確認する。
+5. 失効後の通信・ロールバック・invalidate・キャッシュ更新・画面遷移・通知・通常のエラー表示を行わない。キャッシュ更新は開始セッションの `uid` を含む queryKey に対して行う。
+6. `ApiAbortError` は業務エラーではない（エラー表示・ロールバックの対象にしない）。
+- 同じ UID の再ログインも別のセッションとして扱う（`isCurrentSession` は UID ではなくセッションの同一性で判定する）。Provider の停止・置き換え・再作成後も旧参照は無効。
+- クライアント側の中断は、サーバー側で処理が取り消されたことを保証しない（サーバーで完了している可能性がある）。
+
+- ~~**FE01-04 認証とキャッシュのセッション境界**~~ → **FE-02 で対応済み**（上記「認証付きリクエストとユーザー固有のキャッシュ」参照。`setRequestHeadersResolver` は削除し、`auth: true` と `registerAuthSessionProvider` に置き換えた）
 - **FE01-06 商品 ID とルーティングの衝突**（バックエンドとの API 契約確定後）
   - 商品 ID の形式を確定する（現在 `paths.productDetail.getHref` は `string | number` を受け付ける）
   - ルートパラメータの ID を実行時に検証する

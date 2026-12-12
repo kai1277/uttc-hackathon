@@ -16,6 +16,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build, createServer, preview } from 'vite'
 import { createCleanup } from './cleanup.mjs'
+import { withIsolatedEnv } from './env.mjs'
 import { DIAG_MARKER, startMockApi } from './mock-api.mjs'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
@@ -54,11 +55,12 @@ const tempDir = async (prefix) => {
 const closePreview = (server) => new Promise((resolve) => server.httpServer.close(() => resolve()))
 
 async function buildAndPreview(apiBaseUrl) {
-  if (apiBaseUrl) process.env.VITE_API_BASE_URL = apiBaseUrl
-  else delete process.env.VITE_API_BASE_URL
   const envDir = await tempDir('verify-env-') // .env.local 等の影響を受けない
   const outDir = await tempDir('verify-dist-')
-  await build({ root, envDir, logLevel: 'error', build: { outDir, emptyOutDir: true } })
+  // シェルの VITE_*（VITE_FIREBASE_* 等）も持ち込まない
+  await withIsolatedEnv({ VITE_API_BASE_URL: apiBaseUrl }, () =>
+    build({ root, envDir, logLevel: 'error', build: { outDir, emptyOutDir: true } }),
+  )
   const port = await freePort()
   const server = await preview({
     root,
@@ -73,7 +75,8 @@ async function buildAndPreview(apiBaseUrl) {
 
 /** API 未設定の Vite dev server（Hook 側ガード検証用のフィクスチャを配信する） */
 async function startUnconfiguredDevServer() {
-  delete process.env.VITE_API_BASE_URL
+  // dev server は起動後も process.env を参照しうるため、スクリプトの実行中は VITE_* を外したままにする
+  for (const key of Object.keys(process.env)) if (key.startsWith('VITE_')) delete process.env[key]
   const envDir = await tempDir('verify-env-')
   const cacheDir = await tempDir('verify-vite-cache-') // 作業ツリーの node_modules/.vite を使わない
   const port = await freePort()
@@ -324,6 +327,8 @@ try {
   })
 
   await test('既存ルートの表示（直接アクセス）', async () => {
+    // ログイン必須の画面（出品・マイページ・取引）は、Firebase 未設定のこのビルドではログイン画面へ移動する（FE-02）
+    const AUTH_UNAVAILABLE = '現在ログイン機能を利用できません'
     const routes = [
       ['/', '商品一覧'],
       // 商品詳細（FE-03）: モックの商品 ID は詳細を表示し、UUID でない ID は「見つかりません」を表示する
@@ -332,8 +337,8 @@ try {
       ['/products/new', '商品出品'],
       ['/login', 'ログイン'],
       ['/register', 'ユーザー登録'],
-      ['/mypage', 'マイページ'],
-      ['/transactions/7', 'transactionId: 7'],
+      ['/mypage', AUTH_UNAVAILABLE],
+      ['/transactions/7', AUTH_UNAVAILABLE],
       ['/no-such-page', 'ページが見つかりません'],
     ]
     for (const [path, expected] of routes) {

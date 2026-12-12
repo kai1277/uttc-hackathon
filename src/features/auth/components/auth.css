@@ -1,0 +1,9 @@
+/* auth feature 専用のスタイル */
+.auth-form { display: flex; flex-direction: column; gap: 14px; max-width: 420px; }
+.auth-form label { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; color: #59636e; }
+.auth-form input { font: inherit; padding: 8px 10px; border: 1px solid #c4c9cf; border-radius: 6px; color: #1f2328; }
+.auth-form button[type='submit'] { font: inherit; padding: 8px 12px; border-radius: 6px; cursor: pointer; }
+.auth-form button:disabled { cursor: progress; }
+.auth-form-error { margin: 0; color: #b42318; font-size: 0.9rem; }
+.auth-nav { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; }
+.auth-nav-user { color: #59636e; font-size: 0.85rem; word-break: break-all; }
