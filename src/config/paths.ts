@@ -18,6 +18,10 @@ export const paths = {
     path: '/products/new',
     getHref: () => '/products/new',
   },
+  productEdit: {
+    path: '/products/:productId/edit',
+    getHref: (productId: Id) => `/products/${encode(productId)}/edit`,
+  },
   login: {
     path: '/login',
     getHref: () => '/login',

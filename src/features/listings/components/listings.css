@@ -1,0 +1,42 @@
+/* listings feature 専用のスタイル（クラス名は listing- で始める） */
+.listing-form { display: flex; flex-direction: column; gap: 18px; }
+.listing-field { display: flex; flex-direction: column; gap: 4px; }
+.listing-field > label, .listing-field > .listing-label { font-weight: 600; font-size: 0.92rem; }
+.listing-field input[type='text'], .listing-field textarea, .listing-field select {
+  font: inherit; padding: 8px 10px; border: 1px solid #c4c9cf; border-radius: 6px; color: #1f2328; background: #fff;
+}
+.listing-field textarea { min-height: 160px; resize: vertical; }
+.listing-field [aria-invalid='true'] { border-color: #e5534b; }
+.listing-required { color: #b42318; font-size: 0.8rem; margin-left: 6px; font-weight: 400; }
+.listing-hint { color: #59636e; font-size: 0.8rem; margin: 0; }
+.listing-field-error { color: #b42318; font-size: 0.85rem; margin: 0; }
+.listing-counter { color: #59636e; font-size: 0.8rem; margin: 0; text-align: right; }
+.listing-counter.over { color: #b42318; font-weight: 600; }
+.listing-price { display: flex; align-items: center; gap: 6px; }
+.listing-price input { max-width: 200px; }
+.listing-form button, .listing-panel button { font: inherit; padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+.listing-form button:disabled, .listing-panel button:disabled { cursor: not-allowed; }
+.listing-submit { align-self: flex-start; padding: 10px 20px !important; font-weight: 600; }
+.listing-form-error { margin: 0; color: #b42318; }
+.listing-notice { background: #effaf2; border: 1px solid #b7e2c3; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; }
+.listing-notice p { margin: 0; }
+.listing-warning { background: #fff8e6; border: 1px solid #f0d58c; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; }
+.listing-warning p { margin: 0; }
+
+.listing-ai { border: 1px dashed #c4c9cf; border-radius: 8px; padding: 8px 12px; background: #f6f7f9; }
+.listing-ai p { margin: 4px 0 0; }
+
+.listing-images { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.listing-image {
+  display: grid; grid-template-columns: 28px 96px 1fr auto; gap: 10px; align-items: center;
+  border: 1px solid #e3e6ea; border-radius: 8px; padding: 8px; background: #fff;
+}
+.listing-image img { width: 96px; height: 72px; object-fit: cover; border-radius: 4px; background: #f0f1f3; }
+.listing-image-order { font-weight: 700; color: #59636e; text-align: center; }
+.listing-image-meta { font-size: 0.85rem; min-width: 0; word-break: break-all; }
+.listing-image-meta p { margin: 0; }
+.listing-image-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+.listing-rejections { margin: 0; padding-left: 20px; color: #b42318; font-size: 0.85rem; }
+
+.listing-panel { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.listing-danger { background: #fff5f5; border: 1px solid #e5534b; color: #b42318; }
