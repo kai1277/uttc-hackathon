@@ -1,0 +1,20 @@
+/* mypage feature 専用のスタイル。クラス名は mypage- で始め、他の画面に影響させない。 */
+.mypage-note { color: #59636e; font-size: 0.85rem; margin: 0 0 12px; }
+.mypage-profile-name { font-size: 1.3rem; font-weight: 700; margin: 0; overflow-wrap: anywhere; }
+.mypage-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; margin-top: 8px; }
+.mypage-form input { font: inherit; padding: 6px 10px; border: 1px solid #c4c9cf; border-radius: 8px; min-width: 0; flex: 1 1 220px; }
+.mypage-button { font: inherit; padding: 6px 14px; border-radius: 8px; cursor: pointer; border: 1px solid #c4c9cf; background: #fff; color: #1f2328; }
+.mypage-button--primary { background: #2f5bd3; color: #fff; border-color: #2f5bd3; }
+.mypage-button:disabled { opacity: 0.55; cursor: not-allowed; }
+.mypage-field-error { color: #b42318; font-size: 0.85rem; margin: 4px 0 0; width: 100%; }
+.mypage-success { color: #1a7f37; font-size: 0.85rem; margin: 4px 0 0; }
+.mypage-tabs { display: flex; gap: 8px; margin-bottom: 8px; }
+.mypage-tabs button[aria-pressed='true'] { background: #e8eefc; border-color: #2f5bd3; color: #2f5bd3; font-weight: 600; }
+.mypage-items { list-style: none; margin: 0; padding: 0; }
+.mypage-items li { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid #f0f1f3; }
+.mypage-item-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.mypage-item-name { font-weight: 600; overflow-wrap: anywhere; }
+.mypage-item-meta { color: #59636e; font-size: 0.85rem; }
+.mypage-thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; background: #f0f1f3; flex: none; }
+.mypage-thumb--empty { display: flex; align-items: center; justify-content: center; color: #8c959f; font-size: 0.7rem; }
+.mypage-pager { display: flex; gap: 8px; align-items: center; margin-top: 8px; }

@@ -1,0 +1,38 @@
+/* transactions feature 専用のスタイル。クラス名は tx- で始め、他の画面に影響させない。 */
+.tx-back { margin: 0 0 12px; }
+.tx-note { color: #59636e; font-size: 0.85rem; margin: 0 0 12px; }
+.tx-purchase { display: grid; gap: 16px; }
+@media (min-width: 720px) { .tx-purchase { grid-template-columns: 240px 1fr; } }
+.tx-image { display: block; width: 100%; max-width: 240px; aspect-ratio: 1 / 1; object-fit: cover; background: #f0f1f3; border-radius: 8px; }
+.tx-image--empty { display: flex; align-items: center; justify-content: center; color: #8c959f; font-size: 0.9rem; }
+.tx-thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; background: #f0f1f3; flex: none; }
+.tx-price { font-size: 1.6rem; font-weight: 700; margin: 4px 0; }
+.tx-title { font-size: 1.3rem; margin: 0; overflow-wrap: anywhere; }
+.tx-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.tx-button { font: inherit; padding: 8px 16px; border-radius: 8px; cursor: pointer; border: 1px solid #c4c9cf; background: #fff; color: #1f2328; text-decoration: none; }
+.tx-button--primary { background: #2f5bd3; color: #fff; border-color: #2f5bd3; }
+.tx-button--danger { background: #fff; color: #b42318; border-color: #f3c1be; }
+.tx-button:disabled { opacity: 0.55; cursor: not-allowed; }
+.tx-callout { border-radius: 8px; padding: 12px 16px; margin: 12px 0; background: #f6f8fa; border: 1px solid #e3e6ea; }
+.tx-callout--warn { background: #fff8e6; border-color: #f0d58c; }
+.tx-callout--info { background: #eef4ff; border-color: #c8d8fa; }
+.tx-callout p { margin: 0 0 4px; }
+.tx-status { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; background: #eef0f3; color: #424a53; }
+.tx-status--purchased, .tx-status--listed { background: #e8eefc; color: #2f5bd3; }
+.tx-status--shipped, .tx-status--reserved { background: #fff3d6; color: #8a5a00; }
+.tx-status--completed, .tx-status--sold { background: #e3f5e8; color: #1a7f37; }
+.tx-status--cancelled, .tx-status--withdrawn { background: #f3f4f6; color: #59636e; }
+.tx-dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 12px 0 0; }
+.tx-dl dt { color: #59636e; font-weight: 600; }
+.tx-dl dd { margin: 0; overflow-wrap: anywhere; }
+.tx-list { list-style: none; margin: 0; padding: 0; }
+.tx-list li { border-bottom: 1px solid #f0f1f3; }
+.tx-list-link { display: flex; gap: 12px; align-items: center; padding: 10px 0; color: inherit; text-decoration: none; }
+.tx-list-link:hover .tx-list-name { text-decoration: underline; }
+.tx-list-body { display: flex; flex-direction: column; min-width: 0; }
+.tx-list-name { font-weight: 600; overflow-wrap: anywhere; }
+.tx-list-meta { color: #59636e; font-size: 0.85rem; }
+.tx-pager { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.tx-mock-panel { border: 1px dashed #d4a72c; background: #fffbea; border-radius: 8px; padding: 12px 16px; margin-top: 16px; font-size: 0.9rem; }
+.tx-mock-panel h2 { font-size: 0.95rem; margin: 0 0 8px; }
+.tx-mock-panel select { font: inherit; }

@@ -1,12 +1,8 @@
 import { useParams } from 'react-router'
-import { PagePlaceholder } from '@/components/ui/PagePlaceholder'
+import { TransactionDetailView } from '@/features/transactions'
 
-// 取引画面。transactions feature 実装時に置き換える。
+// 取引画面（router.tsx で RequireAuth により保護済み）。transactionId の検証は transactions feature 側で行う。
 export function TransactionRoute() {
   const { transactionId } = useParams<'transactionId'>()
-  return (
-    <PagePlaceholder title="取引画面">
-      <p className="muted">transactionId: {transactionId}</p>
-    </PagePlaceholder>
-  )
+  return <TransactionDetailView transactionId={transactionId} />
 }
