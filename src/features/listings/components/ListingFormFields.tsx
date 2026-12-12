@@ -11,7 +11,8 @@ import {
   type ListingFieldErrors,
   type ListingFormValues,
 } from '../utils/validation'
-import { AiDescriptionAssist, AiPriceAssist } from './AiAssistPlaceholders'
+import { AiDescriptionAssist } from './AiDescriptionAssist'
+import { AiPriceAssist } from './AiAssistPlaceholders'
 
 type Props = {
   values: ListingFormValues
@@ -69,7 +70,7 @@ export function ListingFormFields({ values, errors, categories, disabled, onChan
         <label htmlFor={f('description')}>
           商品説明<span className="listing-required">必須</span>
         </label>
-        <AiDescriptionAssist />
+        <AiDescriptionAssist values={values} disabled={disabled} apply={(text) => onChange('description', text)} />
         <textarea
           id={f('description')}
           value={values.description}

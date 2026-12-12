@@ -1,3 +1,7 @@
+import { ApiError } from '@/lib/api-client'
+import { useMe } from '@/features/auth'
+import { CONDITION_LABELS, STATUS_LABELS } from '@/features/listings'
+import { useSignedImages } from '@/hooks/use-signed-images'
 import { Link, useLocation } from 'react-router'
 import { ErrorMessage } from '@/components/ui/ErrorMessage'
 import { Loading } from '@/components/ui/Loading'
@@ -14,12 +18,13 @@ type ProductDetailViewProps = {
   productId: string | undefined
 }
 
-/** 商品詳細。公開モックに状態・出品者情報がないため、購入可否は購入確認画面で判定する。 */
 export function ProductDetailView({ productId: rawProductId }: ProductDetailViewProps) {
   const location = useLocation()
   const productId = parseProductId(rawProductId)
   const productQuery = useProduct(productId)
   // 一覧から遷移した場合は元の検索条件で戻る。直接アクセス時は通常の一覧に戻る
+  const me = useMe()
+  const images = useSignedImages(productId ?? '', productQuery)
   const backTo = { pathname: paths.home.getHref(), search: readListSearchFromState(location.state) }
 
   const backLink = (
@@ -40,7 +45,12 @@ export function ProductDetailView({ productId: rawProductId }: ProductDetailView
 
   if (productId === null) return notFound
 
-  if (productQuery.isError) {
+  if (
+    productQuery.isError &&
+    (!productQuery.data ||
+      images.expired ||
+      (productQuery.error instanceof ApiError && productQuery.error.status < 500))
+  ) {
     return (
       <>
         {backLink}
@@ -52,7 +62,7 @@ export function ProductDetailView({ productId: rawProductId }: ProductDetailView
       </>
     )
   }
-  if (productQuery.isPending) {
+  if (productQuery.isPending || images.expired) {
     return (
       <>
         {backLink}
@@ -73,13 +83,22 @@ export function ProductDetailView({ productId: rawProductId }: ProductDetailView
   return (
     <>
       {backLink}
-      <article className="card product-detail">
-        <ProductGallery key={product.id} title={product.title} imageUrls={product.imageUrls} />
+      <article onErrorCapture={images.onErrorCapture} className="card product-detail">
+        <ProductGallery key={product.id} title={product.name} imageUrls={product.images.map((i) => i.url)} />
         <div className="product-detail-info">
-          <p className="product-detail-category">{product.categoryLabel}</p>
-          <h1 className="product-detail-title">{product.title}</h1>
+          <p className="product-detail-category">{product.category.name}</p>
+          <h1 className="product-detail-title">{product.name}</h1>
           <p className="product-detail-price">{formatPrice(product.price)}</p>
-          <Link to={paths.productPurchase.getHref(product.id)}>購入確認へ進む</Link>
+          <p>
+            {product.brand} ・ {CONDITION_LABELS[product.condition]} ・ {STATUS_LABELS[product.status]}
+          </p>
+          <p>出品者 {product.seller.display_name}</p>
+          {product.status === 'listed' &&
+            (me.data?.id === product.seller.id ? (
+              <Link to={paths.productEdit.getHref(product.id)}>商品を編集する</Link>
+            ) : (
+              <Link to={paths.productPurchase.getHref(product.id)}>購入確認へ進む</Link>
+            ))}
           <section className="product-detail-description">
             <h2>商品の説明</h2>
             <p>{product.description}</p>

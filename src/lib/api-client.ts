@@ -35,7 +35,7 @@ export type RequestOptions = {
   method?: HttpMethod
   /** URL のクエリパラメータ。null / undefined の値は送らない。 */
   query?: QueryParams
-  /** JSON としてシリアライズして送るリクエストボディ。 */
+  /** FormData はそのまま、それ以外は JSON として送る。 */
   body?: unknown
   headers?: HeadersInit
   signal?: AbortSignal
@@ -56,12 +56,14 @@ export class ApiError extends Error {
   /** JSON としてパースできたエラーレスポンスのボディ（それ以外は undefined）。表示・ログ出力に使わない。 */
   readonly body: unknown
 
-  constructor(params: { status: number; url: string; body: unknown }) {
+  readonly retryAfter: string | null
+  constructor(params: { status: number; url: string; body: unknown; retryAfter?: string | null }) {
     super(`HTTP ${params.status}`)
     this.name = 'ApiError'
     this.status = params.status
     this.url = params.url
     this.body = params.body
+    this.retryAfter = params.retryAfter ?? null
   }
 }
 
@@ -152,8 +154,10 @@ export const isApiError = (error: unknown): error is ApiError => error instanceo
 export type AuthSession = {
   /** セッションが終了したら abort される。 */
   readonly signal: AbortSignal
-  /** ID トークンを返す。失敗時は AuthTokenError を投げる（それ以外の例外は token-unavailable 扱い）。 */
-  getIdToken(): Promise<string>
+  /** 認証拒否が続いたセッションだけを終了する。 */
+  reauthenticate?(): void
+  /** force が true の場合は Firebase に再発行を要求する。 */
+  getIdToken(force?: boolean): Promise<string>
 }
 
 export type AuthSessionProvider = {
@@ -261,9 +265,14 @@ function beginAuthSession() {
  * ID トークンを取得する。signal（呼び出し側のキャンセルとセッション終了を合成したもの）が abort されたら、
  * SDK の処理の完了を待たずに ApiAbortError で終える（遅れて届いた結果・例外は捨てる）。
  */
-async function fetchIdToken(session: AuthSession, signal: AbortSignal, safeUrl: string): Promise<string> {
+async function fetchIdToken(
+  session: AuthSession,
+  signal: AbortSignal,
+  safeUrl: string,
+  force: boolean,
+): Promise<string> {
   if (signal.aborted) throw new ApiAbortError()
-  const tokenPromise = Promise.resolve().then(() => session.getIdToken())
+  const tokenPromise = Promise.resolve().then(() => session.getIdToken(force))
   // 待つのをやめた後に SDK 側が reject しても、未処理の rejection にしない
   tokenPromise.catch(() => undefined)
   let onAbort = () => {}
@@ -418,9 +427,10 @@ export async function request(path: string, options: RequestOptions = {}): Promi
 
   const finalHeaders = new Headers()
   if (responseBody !== 'none') finalHeaders.set('Accept', 'application/json')
-  if (body !== undefined) finalHeaders.set('Content-Type', 'application/json')
+  if (body !== undefined && !(body instanceof FormData)) finalHeaders.set('Content-Type', 'application/json')
   callerHeaders.forEach((value, key) => finalHeaders.set(key, value))
 
+  if (body instanceof FormData) finalHeaders.delete('Content-Type')
   if (!auth) return send(url, safeUrl, { method, headers: finalHeaders, body, signal, responseBody })
 
   if (!isTrustedAuthTarget(url)) throw new ApiAuthError('untrusted-target')
@@ -431,36 +441,57 @@ export async function request(path: string, options: RequestOptions = {}): Promi
   }
 
   const combinedSignal = signal ? AbortSignal.any([signal, session.signal]) : session.signal
-  let token: string
-  try {
-    token = await fetchIdToken(session, combinedSignal, safeUrl)
-  } catch (error) {
-    assertCurrent()
-    if (signal?.aborted) throw new ApiAbortError()
-    throw error
-  }
-  // トークン取得中にセッション・登録が変わった、または呼び出し側がキャンセルした場合は、取得したトークンを送らない
-  assertCurrent()
-  if (combinedSignal.aborted) throw new ApiAbortError()
-  finalHeaders.set('Authorization', `Bearer ${token}`)
 
-  let result: unknown
-  try {
-    result = await send(url, safeUrl, {
-      method,
-      headers: finalHeaders,
-      body,
-      signal: combinedSignal,
-      responseBody,
-      authenticated: true,
-      onResponse: assertCurrent,
-    })
-  } catch (error) {
+  // 認証依存関数で処理前に拒否される操作だけを許可する。購入は対象外。
+  const replayable =
+    method === 'GET' ||
+    (method === 'POST' && ['/api/users', '/api/items', '/api/images', '/api/ai/description'].includes(path)) ||
+    (method === 'PATCH' && path === '/api/me') ||
+    ((method === 'PATCH' || method === 'DELETE') && /^\/api\/items\/[a-f0-9-]{36}$/i.test(path))
+  for (let attempt = 0; ; attempt++) {
     assertCurrent()
-    throw error
+    try {
+      const token = await fetchIdToken(session, combinedSignal, safeUrl, attempt === 1)
+      assertCurrent()
+      if (combinedSignal.aborted) throw new ApiAbortError()
+      finalHeaders.set('Authorization', 'Bearer ' + token)
+      const result = await send(url, safeUrl, {
+        method,
+        headers: finalHeaders,
+        body,
+        signal: combinedSignal,
+        responseBody,
+        authenticated: true,
+        onResponse: assertCurrent,
+      })
+      assertCurrent()
+      return result
+    } catch (error) {
+      assertCurrent()
+      if (combinedSignal.aborted) throw new ApiAbortError()
+      if (error instanceof ApiError && error.status === 401) {
+        if (attempt === 0 && replayable && (method === 'GET' || errorCode(error) === 'unauthorized')) continue
+        session.reauthenticate?.()
+        assertCurrent()
+      }
+      throw error
+    }
   }
-  assertCurrent()
-  return result
+}
+
+export function errorCode(error: unknown) {
+  if (!(error instanceof ApiError)) return
+  const b = error.body
+  if (
+    b &&
+    typeof b === 'object' &&
+    'error' in b &&
+    b.error &&
+    typeof b.error === 'object' &&
+    'code' in b.error &&
+    typeof b.error.code === 'string'
+  )
+    return b.error.code
 }
 
 type SendOptions = {
@@ -482,7 +513,7 @@ async function send(url: URL, safeUrl: string, options: SendOptions): Promise<un
     response = await fetch(url, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body instanceof FormData ? body : JSON.stringify(body),
       signal,
       ...(authenticated ? { redirect: 'error', credentials: 'omit', cache: 'no-store' } : {}),
     })
@@ -503,6 +534,7 @@ async function send(url: URL, safeUrl: string, options: SendOptions): Promise<un
     throw new ApiError({
       status: response.status,
       url: safeUrl,
+      retryAfter: response.status === 429 ? response.headers.get('Retry-After') : null,
       body: await readErrorBody(response, signal),
     })
   }
@@ -513,11 +545,8 @@ type Options = Omit<RequestOptions, 'method' | 'body'>
 
 export const apiClient = {
   get: (path: string, options?: Options) => request(path, { ...options, method: 'GET' }),
-  post: (path: string, body?: unknown, options?: Options) =>
-    request(path, { ...options, method: 'POST', body }),
-  put: (path: string, body?: unknown, options?: Options) =>
-    request(path, { ...options, method: 'PUT', body }),
-  patch: (path: string, body?: unknown, options?: Options) =>
-    request(path, { ...options, method: 'PATCH', body }),
+  post: (path: string, body?: unknown, options?: Options) => request(path, { ...options, method: 'POST', body }),
+  put: (path: string, body?: unknown, options?: Options) => request(path, { ...options, method: 'PUT', body }),
+  patch: (path: string, body?: unknown, options?: Options) => request(path, { ...options, method: 'PATCH', body }),
   delete: (path: string, options?: Options) => request(path, { ...options, method: 'DELETE' }),
 }

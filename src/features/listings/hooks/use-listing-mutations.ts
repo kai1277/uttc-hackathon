@@ -1,7 +1,7 @@
 // 認証付き Mutation（I3 出品・I4 編集・I5 取り下げ・I7 画像アップロード）。
 // CLAUDE.md「認証付き Mutation のセッション照合」に従う:
 // - 呼び出し側が mutate / mutateAsync の直前（ユーザー操作の時点）に captureSession() し、variables で渡す
-// - mutationFn は通信（モックの状態更新）の直前に照合し、照合と API 関数の呼び出しの間に await を挟まない
+// - mutationFn は通信の直前に照合し、照合と API 関数の呼び出しの間に await を挟まない
 // - await の後にも照合し、失効していれば ApiAbortError（旧セッションの完了は成功として扱わない）
 // - onSuccess / onError でも同じ開始セッションを照合し、失効していれば何もしない
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -32,9 +32,11 @@ function useSessionGuard() {
 export function useUploadImage() {
   const { assertCurrent } = useSessionGuard()
   return useMutation({
+    retry: false,
+    networkMode: 'always',
     mutationFn: async ({ session, input }: SessionVariables<File>) => {
       assertCurrent(session)
-      const result = await uploadImage(session.uid, input)
+      const result = await uploadImage(input)
       assertCurrent(session)
       return result
     },
@@ -45,15 +47,18 @@ export function useCreateItem() {
   const queryClient = useQueryClient()
   const { isCurrentSession, assertCurrent } = useSessionGuard()
   return useMutation({
+    retry: false,
+    networkMode: 'always',
     mutationFn: async ({ session, input }: SessionVariables<ItemCreate>) => {
       assertCurrent(session)
-      const result = await createItem(session.uid, input)
+      const result = await createItem(input)
       assertCurrent(session)
       return result
     },
     onSuccess: (item, { session }) => {
       if (!isCurrentSession(session)) return
       queryClient.setQueryData(listingKeys.item(session.uid, item.id), item)
+      refresh(queryClient, session.uid)
     },
   })
 }
@@ -62,15 +67,18 @@ export function useUpdateItem() {
   const queryClient = useQueryClient()
   const { isCurrentSession, assertCurrent } = useSessionGuard()
   return useMutation({
+    retry: false,
+    networkMode: 'always',
     mutationFn: async ({ session, input }: SessionVariables<{ itemId: string; patch: ItemUpdate }>) => {
       assertCurrent(session)
-      const result = await updateItem(session.uid, input.itemId, input.patch)
+      const result = await updateItem(input.itemId, input.patch)
       assertCurrent(session)
       return result
     },
     onSuccess: (item, { session }) => {
       if (!isCurrentSession(session)) return
       queryClient.setQueryData(listingKeys.item(session.uid, item.id), item)
+      refresh(queryClient, session.uid)
     },
     onError: (error, { session, input }) => {
       if (error instanceof ApiAbortError || !isCurrentSession(session)) return
@@ -86,18 +94,28 @@ export function useWithdrawItem() {
   const queryClient = useQueryClient()
   const { isCurrentSession, assertCurrent } = useSessionGuard()
   return useMutation({
+    retry: false,
+    networkMode: 'always',
     mutationFn: async ({ session, input }: SessionVariables<{ itemId: string }>) => {
       assertCurrent(session)
-      await withdrawItem(session.uid, input.itemId)
+      await withdrawItem(input.itemId)
       assertCurrent(session)
     },
     onSettled: (_data, error, { session, input }) => {
       if (error instanceof ApiAbortError || !isCurrentSession(session)) return
       // 204（取り下げ済みを含む）・状態の競合のどちらでも最新の状態を取得し直す
       const code = getApiErrorCode(error)
+      if (!error) refresh(queryClient, session.uid)
       if (!error || (code && STALE_ITEM_CODES.includes(code))) {
         void queryClient.invalidateQueries({ queryKey: listingKeys.item(session.uid, input.itemId) })
       }
     },
   })
+}
+
+function refresh(client: ReturnType<typeof useQueryClient>, uid: string) {
+  client.removeQueries({ queryKey: ['products'], type: 'inactive' })
+  client.removeQueries({ queryKey: ['mypage', uid, 'items'], type: 'inactive' })
+  void client.invalidateQueries({ queryKey: ['products'] })
+  void client.invalidateQueries({ queryKey: ['mypage', uid, 'items'] })
 }

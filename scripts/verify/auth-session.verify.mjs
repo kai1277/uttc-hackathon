@@ -718,10 +718,10 @@ try {
     }
   })
 
-  await test('401・403: ApiError のまま返し（自動リトライ・自動ログアウトなし）、公開文言に診断文字列を含めない', async () => {
+  await test('403: ApiError のまま返し（自動リトライ・自動ログアウトなし）、公開文言に診断文字列を含めない', async () => {
     const ctx = signedInManager()
     try {
-      for (const status of [401, 403]) {
+      for (const status of [403]) {
         const before = totalRequests()
         const error = await rejection(apiClient.get(`/s/auth-${status}/x`, { auth: true }))
         assert.ok(error instanceof ApiError, `got ${error?.name}`)
@@ -731,6 +731,21 @@ try {
         assert.ok(!text.includes(DIAG_MARKER) && !text.includes('uid-secret'), text)
       }
       assert.equal(ctx.manager.getState().status, 'signed-in')
+    } finally {
+      ctx.stop()
+    }
+  })
+
+  await test('401 が続く場合は 1 回だけ再送してセッションを終了', async () => {
+    const ctx = signedInManager()
+    try {
+      const before = totalRequests()
+      const error = await rejection(apiClient.get('/s/auth-401/x', { auth: true }))
+      assert.ok(error instanceof ApiAbortError)
+      assert.equal(totalRequests(), before + 2)
+      assert.notEqual(ctx.manager.getState().status, 'signed-in')
+      assert.ok(!String(error).includes('uid-secret'))
+      assert.ok(!app.errors.getPublicErrorMessage(error).includes(DIAG_MARKER))
     } finally {
       ctx.stop()
     }

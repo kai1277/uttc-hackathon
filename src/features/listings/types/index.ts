@@ -26,11 +26,6 @@ export type UserPublic = {
   created_at: string
 }
 
-/** OpenAPI: UserMe（GET /api/me）。出品者本人の判定に id（内部ユーザー UUID）だけを使う。 */
-export type UserMe = UserPublic & {
-  updated_at: string
-}
-
 /** OpenAPI: ItemImage。url はサーバーが発行する短時間の署名付き URL（恒久的な識別子として保存しない）。 */
 export type ItemImage = {
   id: string

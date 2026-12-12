@@ -13,7 +13,7 @@ export function usePurchaseItem(itemId: string | null) {
   const uid = user?.uid ?? ''
   return useQuery({
     queryKey: transactionKeys.purchaseItem(uid, itemId ?? ''),
-    queryFn: ({ signal }) => (itemId === null ? null : getPurchaseItem(itemId, { actorUid: uid, signal })),
+    queryFn: ({ signal }) => (itemId === null ? null : getPurchaseItem(itemId, { signal })),
     enabled: status === 'signed-in' && itemId !== null,
     staleTime: Infinity,
     gcTime: 0,

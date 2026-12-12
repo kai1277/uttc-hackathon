@@ -1,4 +1,4 @@
-// 【暫定モック】FE-05 用の擬似バックエンド。正式 API（BE-02 / BE-03 / BE-04）への接続前の画面確認用。
+// 【暫定モック】FE-05 用の擬似バックエンド。正式 API（BE-04）への接続前の画面確認用。
 // 本番ビルドの JS に含まれるため、正式 API への接続時に削除する（features/transactions/README.md 参照）。
 //
 // - 契約（uttc-hackathon-backend の docs/openapi.yaml・api-contract.md）の U2・U3・U5・I2・T1〜T6 を、
@@ -103,7 +103,7 @@ function createInitialState(): State {
     users.set(u.id, { ...u, firebaseUid: null, updated_at: u.created_at })
   }
   const items = new Map<string, MockItem>()
-  SHARED_SAMPLE_ITEMS.forEach((s, i) => {
+  if(import.meta.env.DEV)SHARED_SAMPLE_ITEMS.forEach((s, i) => {
     const at = new Date(SEED_TIME + i * 60_000).toISOString()
     items.set(s.id, {
       id: s.id,
@@ -131,11 +131,11 @@ function createInitialState(): State {
 
 let state = createInitialState()
 
-/** 暫定。編集モックの初期値として本人の販売中商品だけを渡す。 */
-export function getMockListingSeed(firebaseUid: string, itemId: string) {
-  const item = state.items.get(itemId)
-  if (!item || item.status !== 'listed' || item.seller_id !== ensureActor(firebaseUid).id) return null
-  return { name: item.name, price: item.price, imageId: item.image_id, imageUrl: PLACEHOLDER_IMAGE_URL }
+// FE-INT-03 までの購入シミュレーション。実ユーザーの UUID や署名付き URL は保持しない。
+export function prepareMockPurchase(id:string,name:string,price:number){
+ if(state.items.has(id))return
+ const at=now()
+ state.items.set(id,{id,name,price,status:'listed',seller_id:SAMPLE_SELLER.id,condition:'good',description:'購入シミュレーション',image_id:mockUuid(),created_at:at,updated_at:at})
 }
 
 /** 単調増加する現在時刻（同じミリ秒の作成でも並び順が安定するように）。 */
@@ -362,7 +362,8 @@ function route(method: string, path: string): Route | MockResponse {
     isUuid(v) ? next() : fail(422, 'validation_error', '入力内容が正しくありません', [{ loc: ['path'], type: 'uuid_parsing', msg: '入力内容が正しくありません' }])
   const id = (v: string) => v.toLowerCase()
 
-  if (seg.length === 2 && seg[1] === 'me') {
+  // U2/U3/U5/I2 は scripts/verify の通信フィクスチャ専用。
+  if (import.meta.env.DEV && seg.length === 2 && seg[1] === 'me') {
     if (method === 'GET') return { endpoint: 'U2', handle: (actor) => ok(userMe(actor)) }
     if (method === 'PATCH') {
       return {
@@ -382,7 +383,7 @@ function route(method: string, path: string): Route | MockResponse {
       }
     }
   }
-  if (method === 'GET' && seg.length === 4 && seg[1] === 'users' && seg[3] === 'items') {
+  if (import.meta.env.DEV && method === 'GET' && seg.length === 4 && seg[1] === 'users' && seg[3] === 'items') {
     return uuidOr422(seg[2], () => ({
       endpoint: 'U5',
       handle: (actor, query) => {
@@ -402,7 +403,7 @@ function route(method: string, path: string): Route | MockResponse {
     }))
   }
   if (seg[1] === 'items' && seg.length >= 3) {
-    if (method === 'GET' && seg.length === 3) {
+    if (import.meta.env.DEV && method === 'GET' && seg.length === 3) {
       return uuidOr422(seg[2], () => ({
         endpoint: 'I2',
         handle: (actor) => {

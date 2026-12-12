@@ -1,3 +1,4 @@
+import { Registration } from './Registration'
 import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { Loading } from '@/components/ui/Loading'
@@ -17,6 +18,11 @@ export function GuestOnly({ children }: GuestOnlyProps) {
   if (auth.status === 'initializing') return <Loading label="ログイン状態を確認しています…" />
   // ログアウトが完了していない間はログイン・登録フォームを出さない
   if (auth.status === 'signing-out' || auth.status === 'sign-out-failed') return <SignOutStatusNotice />
-  if (auth.status === 'signed-in') return <Navigate to={getPostLoginPath(location.state)} replace />
+  if (auth.status === 'signed-in')
+    return (
+      <Registration key={auth.sessionId}>
+        <Navigate to={getPostLoginPath(location.state)} replace />
+      </Registration>
+    )
   return children
 }

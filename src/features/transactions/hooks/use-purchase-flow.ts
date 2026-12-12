@@ -112,7 +112,7 @@ export function usePurchaseFlow(itemId: string) {
         isActive,
         listMyPurchases: (id) =>
           getTransactions({ item_id: id, role: 'buyer', limit: RECOVERY_LIST_LIMIT }, { actorUid: session.uid, signal }),
-        getItem: (id) => getPurchaseItem(id, { actorUid: session.uid, signal }),
+        getItem: (id) => getPurchaseItem(id,{ signal }),
       })
       if (outcome.kind === 'aborted' || !isActive()) return
       const itemKey = transactionKeys.purchaseItem(session.uid, itemId)
@@ -149,7 +149,7 @@ export function usePurchaseFlow(itemId: string) {
       setState({ phase: 'refreshing' })
       let item: PurchaseItem | null
       try {
-        item = await getPurchaseItem(itemId, { actorUid: session.uid, signal })
+        item = await getPurchaseItem(itemId,{ signal })
       } catch {
         if (isActive()) settle({ phase: 'refresh-failed' })
         return
@@ -178,7 +178,7 @@ export function usePurchaseFlow(itemId: string) {
       ctlRef.current.runId++ // 実行中の確認処理があれば結果を反映しない
       ctlRef.current.controller?.abort()
       setState({ phase: 'submitting' })
-      const variables: PurchaseVariables = { session, itemId: item.id, expectedPrice: item.price }
+      const variables: PurchaseVariables = { session, itemId: item.id, name: item.name, expectedPrice: item.price }
       const active = () => ctlRef.current.mounted && isCurrentSession(session)
       mutate(variables, {
         onSuccess: (transaction) => {

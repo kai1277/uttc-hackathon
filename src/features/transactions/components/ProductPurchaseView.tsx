@@ -94,7 +94,7 @@ function PurchaseContent({ itemId, viewerUserId }: { itemId: string; viewerUserI
             <PurchaseNotices state={flow.state} />
             <div className="tx-callout tx-callout--info" role="note">
               <p>これは擬似決済です。実際の請求・支払いは発生しません。</p>
-              <p className="tx-note">購入すると商品は「取引中」になり、出品者が発送するまでは当事者がキャンセルできます。</p>
+              <p className="tx-note">モックの取引履歴だけが更新されます。実際の商品状態は変わりません。</p>
             </div>
             {unavailableReason ? (
               <p className="tx-callout tx-callout--warn" role="alert">

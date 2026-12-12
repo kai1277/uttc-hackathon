@@ -19,7 +19,7 @@ const toAdapterUser = (user: User): AdapterUser => ({
   uid: user.uid,
   email: user.email,
   // forceRefresh はしない（有効期限前の自動更新は SDK に任せる）
-  getIdToken: () => user.getIdToken(),
+  getIdToken: force => user.getIdToken(force),
 })
 
 function getFirebaseAuth(): Auth | null {

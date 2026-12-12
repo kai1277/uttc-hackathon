@@ -22,7 +22,7 @@ export const defaultProductListFilters: ProductListFilters = {
 
 /** キーワードの前後の空白を除き、長すぎる値を切り詰める。 */
 export function normalizeKeyword(value: string): string {
-  return value.trim().slice(0, KEYWORD_MAX_LENGTH).trim()
+  return [...value.trim()].slice(0, KEYWORD_MAX_LENGTH).join('').trim().split(/\s+/).slice(0, 5).join(' ')
 }
 
 /**
@@ -36,12 +36,19 @@ export function parseProductListParams(params: URLSearchParams): ProductListFilt
   const category = rawCategory === '' || rawCategory.length > CATEGORY_MAX_LENGTH ? null : rawCategory
   const rawSort = params.get(PARAM.sort)
   const sort = isProductSort(rawSort) ? rawSort : defaultProductListFilters.sort
-  return { keyword, category, sort }
+  const offset = Number(params.get('offset'))
+  return {
+    keyword,
+    category,
+    sort,
+    ...(Number.isSafeInteger(offset) && offset > 0 && offset <= 10000 ? { offset } : {}),
+  }
 }
 
 /** 絞り込み条件を URL Search Params にする（既定値の項目は含めない）。 */
 export function toProductListParams(filters: ProductListFilters): URLSearchParams {
   const params = new URLSearchParams()
+  if (filters.offset) params.set('offset', String(filters.offset))
   const keyword = normalizeKeyword(filters.keyword)
   if (keyword !== '') params.set(PARAM.keyword, keyword)
   if (filters.category !== null) params.set(PARAM.category, filters.category)

@@ -13,9 +13,8 @@ export function MypageView() {
   return (
     <>
       <h1>マイページ</h1>
-      {/* 【暫定】正式 API（BE-02 / BE-03 / BE-04）接続前のため明示する（接続時に削除） */}
       <p className="sub" role="note">
-        表示しているプロフィール・出品・取引は画面確認用のモックデータです（再読み込みで初期状態に戻ります）。
+        取引のみ画面確認用のモックデータです（再読み込みで初期状態に戻ります）。
       </p>
       {profile.isError ? (
         <ErrorMessage title="プロフィールを取得できませんでした" error={profile.error} onRetry={() => void profile.refetch()} />

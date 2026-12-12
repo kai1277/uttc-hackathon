@@ -1,7 +1,5 @@
 // 【暫定モック】FE-05 のモック API の初期データ。実在の人物・出品とは無関係のサンプル値。
 //
-// 商品 ID・商品名・価格は FE-03（features/products/mocks/products.ts）のサンプル商品と一致させている。
-// 他 feature の内部ファイルを実行時に import しないため、値を複製している（FE-03 側を変更した場合はここも合わせる）。
 // 画像は外部サービスに依存しないよう、共通のインライン SVG プレースホルダーを使う。
 
 /** 商品画像のプレースホルダー（外部への通信が発生しない data URL）。 */
@@ -29,7 +27,6 @@ export const SAMPLE_BUYER = {
 
 export const SAMPLE_CATEGORY = { id: '0b6f7c2e-1a2b-4c3d-8e4f-5a6b7c8d9e01', name: 'その他', sort_order: 100 } as const
 
-/** FE-03 のサンプル商品と同じ ID・商品名・価格（出品者は SAMPLE_SELLER、すべて販売中）。 */
 export const SHARED_SAMPLE_ITEMS: readonly { id: string; name: string; price: number }[] = [
   { id: '0b9f3c2e-7a41-4d6b-9c1e-2f8a5d3b6c01', name: 'Python入門 教科書', price: 1800 },
   { id: '1c2d4e6f-8b52-4e7c-a0d2-3a9b6e4c7d02', name: '線形代数の参考書', price: 2400 },

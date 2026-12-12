@@ -12,7 +12,7 @@ export function useProductListFilters() {
 
   /** 条件を部分的に更新する。replace: true なら履歴を積まない（選択の切り替え用）。 */
   const updateFilters = (changes: Partial<ProductListFilters>, options?: { replace?: boolean }) => {
-    setSearchParams(toProductListParams({ ...filters, ...changes }), { replace: options?.replace ?? false })
+    setSearchParams(toProductListParams({ ...filters, offset: 0, ...changes }), { replace: options?.replace ?? false })
   }
 
   const resetFilters = () => {

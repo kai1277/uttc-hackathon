@@ -79,7 +79,9 @@ async function buildApp({ apiBaseUrl, firebase = null, fakeAdapter = false }) {
       root,
       envDir,
       logLevel: 'error',
-      plugins: fakeAdapter ? [fakeAdapterPlugin()] : [],
+      // テストビルドだけでループバックを有効化
+ define:fakeAdapter?{'import.meta.env.DEV':'true'}:{},
+ plugins: fakeAdapter ? [fakeAdapterPlugin()] : [],
       build: { outDir, emptyOutDir: true },
     }),
   )
@@ -584,14 +586,16 @@ try {
     await open(`${fakeUrl}/`)
     await waitFor(listOk, 'ログアウト操作後の一覧')
     // 通信の確認：商品閲覧中にモック API へ Authorization 付きリクエストが届いていない
-    const reqs = mock.requests.slice(before)
+    const all=mock.requests.slice(before)
+ assert.ok(all.some(r=>r.path==='/api/me'&&r.authorization))
+ const reqs=all.filter(r=>r.path!=='/api/me')
     assert.equal(reqs.filter((r) => r.authorization).length, 0, JSON.stringify(reqs.map((r) => r.path ?? r.url)))
     console.log(`       （この間のモック API へのリクエスト ${reqs.length} 件、うち Authorization 付き 0 件）`)
   })
 
   console.log('Firebase 未設定のビルド')
 
-  await test('公開画面は表示でき、ログイン・登録は「利用できません」、保護画面はログイン画面へ（通信なし）', async () => {
+  await test('公開画面は表示でき、ログイン・登録は「利用できません」、保護画面はログイン画面へ（認証通信なし）', async () => {
     const before = mock.requests.length
     await open(`${unconfiguredUrl}/`)
     let s = await waitFor((x) => x.main.includes('商品一覧'), 'ホーム')
@@ -613,7 +617,7 @@ try {
       '公開の商品詳細',
     )
     assert.ok(!s.main.includes('商品が見つかりません') && !s.main.includes('現在ログイン機能を利用できません'), s.main)
-    assert.equal(mock.requests.length, before)
+    assert.ok(mock.requests.slice(before).every(r=>!r.authorization&&r.path!=="/api/me"))
   })
 
   console.log('実際の Firebase SDK（ダミー設定・外部通信は遮断）')

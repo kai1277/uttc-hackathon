@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useRef, useState } from 'react'
 import { ErrorMessage } from '@/components/ui/ErrorMessage'
 import { useAuth } from '@/features/auth'
 import { formatDateTime } from '@/features/transactions'
@@ -11,6 +11,7 @@ import './mypage.css'
 /** プロフィールの表示と表示名の編集（U3）。 */
 export function ProfileSection({ me }: { me: UserMe }) {
   const { captureSession, isCurrentSession } = useAuth()
+  const busy = useRef(false)
   const mutation = useUpdateProfile()
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(me.display_name)
@@ -20,7 +21,7 @@ export function ProfileSection({ me }: { me: UserMe }) {
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
-    if (mutation.isPending) return
+    if (busy.current || mutation.isPending) return
     const result = validateDisplayName(draft)
     if (!result.ok) {
       setFieldError(result.message)
@@ -31,9 +32,13 @@ export function ProfileSection({ me }: { me: UserMe }) {
     setFieldError(null)
     setSaveError(undefined)
     setSaved(false)
+    busy.current = true
     mutation.mutate(
       { session, displayName: result.value },
       {
+        onSettled: () => {
+          busy.current = false
+        },
         onSuccess: (updated) => {
           if (!isCurrentSession(session)) return
           setDraft(updated.display_name)
@@ -93,7 +98,12 @@ export function ProfileSection({ me }: { me: UserMe }) {
           <button type="submit" className="mypage-button mypage-button--primary" disabled={mutation.isPending}>
             {mutation.isPending ? '保存中…' : '保存'}
           </button>
-          <button type="button" className="mypage-button" disabled={mutation.isPending} onClick={() => setEditing(false)}>
+          <button
+            type="button"
+            className="mypage-button"
+            disabled={mutation.isPending}
+            onClick={() => setEditing(false)}
+          >
             キャンセル
           </button>
           {fieldError && (

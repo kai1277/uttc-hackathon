@@ -4,7 +4,7 @@ import { Loading } from '@/components/ui/Loading'
 import { useMyProfile } from '@/features/mypage'
 import { ProductPurchaseView } from '@/features/transactions'
 
-// productId の検証は transactions feature 側で行う。出品者本人の判定に使う内部ユーザー ID は GET /api/me（暫定モック）から取得する。
+// productId の検証は transactions feature 側で行う。出品者本人の判定に使う内部ユーザー ID は GET /api/meから取得する。
 export function ProductPurchaseRoute() {
   const { productId } = useParams<'productId'>()
   const profile = useMyProfile()
@@ -17,7 +17,7 @@ export function ProductPurchaseRoute() {
     <>
       {/* 【暫定】正式 API 接続前のため明示する（接続時に削除） */}
       <p className="sub" role="note">
-        画面確認用のモックデータで動作しています。実際の購入・請求は行われません。
+        購入・取引はモックです。商品情報は実際の出品内容です。実際の購入・請求は行われません。
       </p>
       <ProductPurchaseView productId={productId} viewerUserId={profile.data.id} />
     </>

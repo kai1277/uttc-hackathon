@@ -73,7 +73,7 @@ try {
   cleanup.defer(() => rm(envDir, { recursive: true, force: true }))
   const cacheDir = await mkdtemp(join(tmpdir(), 'verify-vite-cache-'))
   cleanup.defer(() => rm(cacheDir, { recursive: true, force: true }))
-  const vite = await withIsolatedEnv({}, () =>
+  const vite = await withIsolatedEnv({VITE_API_BASE_URL:"https://fixture.invalid"}, () =>
     createServer({ root, envDir, cacheDir, logLevel: 'error', server: { middlewareMode: true, hmr: false }, appType: 'custom' }),
   )
   cleanup.defer(() => vite.close())
@@ -97,7 +97,16 @@ try {
   const { buildUpdateProfileOptions } = await load('/src/features/mypage/hooks/use-update-profile.ts')
   const { mypageKeys } = await load('/src/features/mypage/hooks/query-keys.ts')
   const { validateDisplayName } = await load('/src/features/mypage/utils/display-name.ts')
-  const { getMe } = await load('/src/features/mypage/api/get-me.ts')
+  const {getMe:readMe}=await load('/src/features/auth/api/me.ts')
+ const getMe=()=>readMe()
+ let actor=ALICE
+ let controller=new AbortController()
+ const session={get signal(){return controller.signal},getIdToken:async()=>'fixture'}
+ const {registerAuthSessionProvider}=await load('/src/lib/api-client.ts')
+ registerAuthSessionProvider({current:()=>session})
+ const {marketplaceFetch}=await import('./fixtures/marketplace-fetch.mjs')
+ globalThis.fetch=marketplaceFetch(mockRequest,()=>actor)
+
   const { updateMe } = await load('/src/features/mypage/api/update-me.ts')
   const { getMyItems } = await load('/src/features/mypage/api/get-my-items.ts')
   const { ApiAbortError, ApiError, ApiNetworkError, ApiResponseFormatError } = await load('/src/lib/api-client.ts')
@@ -301,8 +310,10 @@ try {
     assert.deepEqual(active.items.map((i) => i.status).sort(), ['listed', 'reserved'])
     const withdrawn = await getMyItems(me.id, { filter: 'withdrawn', limit: 20, offset: 0 }, { actorUid: ALICE })
     assert.deepEqual(withdrawn.items.map((i) => i.status), ['withdrawn'])
-    const e = await errorOf(getMyItems(me.id, { filter: 'withdrawn', limit: 20, offset: 0 }, { actorUid: BOB }))
+    actor=BOB
+ const e = await errorOf(getMyItems(me.id, { filter: 'withdrawn', limit: 20, offset: 0 }, { actorUid: BOB }))
     assert.equal(e.status, 403)
+    actor=ALICE
     // 購入で状態が変わると一覧にも反映される
     const listedId = active.items.find((i) => i.status === 'listed').id
     await buy(BOB, listedId, 2000)
@@ -633,7 +644,7 @@ try {
     const pending = run(qc, options, { session, displayName: 'はなこ' })
     await delay(60)
     auth.switchTo(BOB)
-    await pending
+    await assert.rejects(pending,ApiAbortError)
     assert.equal(qc.getQueryData(mypageKeys.me(ALICE)), undefined)
 
     auth.switchTo(ALICE)
@@ -653,11 +664,13 @@ try {
       const pending = run(qc, buildUpdateProfileOptions({ queryClient: qc, auth }), { session: auth.captureSession(), displayName: 'はなこ' })
       await delay(10)
       invalidate(auth)
+      controller.abort()
       const error = await errorOf(pending)
-      assert.ok(error instanceof ApiAbortError, `ApiAbortError ではない: ${error?.name}`)
+      controller=new AbortController()
+      assert.ok(error instanceof ApiAbortError)
       await delay(60)
       mockControl.setLatency(0)
-      assert.equal(mockControl.calls().U3, calls + 1, 'プロフィール更新がモックに1回到達したことを確認')
+      assert.equal(mockControl.calls().U3, calls, '送信中断後にモック処理を開始しない')
       assert.deepEqual(await getMe({ actorUid: ALICE }), before, '失効後に表示名が変わった')
       assert.equal(qc.getQueryCache().getAll().length, 0)
     }

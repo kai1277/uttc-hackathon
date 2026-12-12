@@ -1,3 +1,5 @@
+import { ApiError, errorCode } from '@/lib/api-client'
+import { useMe } from '../hooks/use-me'
 import { useState } from 'react'
 import { NavLink, useNavigate } from 'react-router'
 import { paths } from '@/config/paths'
@@ -11,6 +13,7 @@ import './auth.css'
  */
 export function AuthNav() {
   const auth = useAuth()
+  const me = useMe()
   const navigate = useNavigate()
   const [operationError, setOperationError] = useState<string | null>(null)
 
@@ -40,6 +43,9 @@ export function AuthNav() {
     return (
       <div className="auth-nav" data-auth-status={auth.status}>
         {auth.status === 'signed-in' && <span className="auth-nav-user">{auth.user.email ?? 'ログイン中'}</span>}
+        {me.error instanceof ApiError && me.error.status === 403 && errorCode(me.error) === 'user_not_registered' && (
+          <NavLink to={paths.register.getHref()}>登録を完了する</NavLink>
+        )}
         {failed && (
           <span className="auth-form-error" role="alert">
             ログアウトに失敗しました
@@ -59,6 +65,7 @@ export function AuthNav() {
 
   return (
     <ul className="nav-list auth-nav" data-auth-status={auth.status}>
+      {auth.status === 'signed-out' && auth.expired && <li role="status">再度ログインしてください</li>}
       <li>
         <NavLink to={paths.login.getHref()}>ログイン</NavLink>
       </li>
