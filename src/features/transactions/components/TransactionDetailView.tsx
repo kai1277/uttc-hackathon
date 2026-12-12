@@ -116,7 +116,11 @@ function TransactionDetail({ transaction: tx }: { transaction: Transaction }) {
           <ItemImage url={tx.item.thumbnail_url} alt={tx.item.name} />
           <div>
             <h2 className="tx-title">
-              <Link to={paths.productDetail.getHref(tx.item.id)}>{tx.item.name}</Link>
+              {tx.my_role === 'buyer' ? (
+                <Link to={paths.productDetail.getHref(tx.item.id)}>{tx.item.name}</Link>
+              ) : (
+                tx.item.name
+              )}
             </h2>
             <p className="tx-price">{formatPrice(tx.price)}</p>
             <p>

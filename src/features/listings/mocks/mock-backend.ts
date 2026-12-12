@@ -17,6 +17,7 @@
 //   モック専用の object URL を発行して ItemImage.url とする（署名付き URL の代わり。モックが存続する間は解放しない）
 // - サーバー側の検証のうち、モックで再現するのはサイズ（1〜5 MiB）と先頭バイトによる形式判定だけ。
 //   総画素数・アニメーション・デコード・再エンコード・メタデータ除去は再現しない（正式にはバックエンドの責務）
+import { getMockListingSeed } from '@/features/transactions'
 import { ApiAbortError, ApiError } from '@/lib/api-client'
 
 export const DEMO_SELLER_ID = '6f1d2c3b-4a59-4e8f-9a7b-1c2d3e4f5a60'
@@ -310,7 +311,16 @@ export function mockGetMe(firebaseUid: string, signal?: AbortSignal): Promise<un
 export function mockGetItem(firebaseUid: string, itemId: string, signal?: AbortSignal): Promise<unknown> {
   const url = `/api/items/${itemId}`
   const user = requireUser(firebaseUid)
-  const item = items.get(itemId)
+  let item = items.get(itemId)
+  // マイページからの初回編集用。保存・取り下げ後はこのモック内の状態を優先する。
+  if (!item) {
+    const seed = getMockListingSeed(firebaseUid, itemId)
+    if (seed) {
+      item = seedItem(itemId, 'listed', user.id, seed.name, [{ id: seed.imageId, url: seed.imageUrl }])
+      item.price = seed.price
+      items.set(itemId, item)
+    }
+  }
   if (!item || (item.status === 'withdrawn' && item.seller_id !== user.id)) return fail(404, 'not_found', url, signal)
   return respond(toItemDetail(item), signal)
 }

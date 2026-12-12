@@ -271,6 +271,7 @@ try {
     }
   }
 
+  const PROTECTED_TEXT = 'マイページ'
   console.log('認証ガードと初期化（フェイクの認証基盤）')
 
   await test('検証ビルドでフェイクの認証基盤に差し替わっている（前提）', async () => {
@@ -283,7 +284,7 @@ try {
     await open(`${fakeUrl}/mypage`)
     const s = await waitFor((x) => x.main.includes('ログイン状態を確認しています'), '確認中の表示')
     assert.equal(s.path, '/mypage')
-    assert.ok(!s.main.includes('この画面は未実装です'), '保護コンテンツが表示された')
+    assert.ok(!s.main.includes(PROTECTED_TEXT), '保護コンテンツが表示された')
     assert.ok(!s.header.includes('ログイン') && !s.header.includes('ログアウト'), `ヘッダー: ${s.header}`)
     await delay(500)
     assert.equal((await read()).path, '/mypage', '初期化中にリダイレクトした')
@@ -304,11 +305,13 @@ try {
     await resetFake()
     await open(`${fakeUrl}/products/new`)
     await waitFor((s) => s.path === '/login', '/products/new のガード')
+    await open(`${fakeUrl}/products/0b9f3c2e-7a41-4d6b-9c1e-2f8a5d3b6c01/purchase`)
+    await waitFor((s) => s.path === '/login' && s.hasForm, '購入確認のガード')
     await open(`${fakeUrl}/transactions/7?tab=chat#latest`)
     await waitFor((s) => s.path === '/login', '/transactions のガード')
     await login('alice@example.com', 'alice-password')
     const s = await waitFor((x) => x.path === '/transactions/7?tab=chat#latest', '戻り先')
-    assert.ok(s.main.includes('transactionId: 7'))
+    assert.ok(s.main.includes('取引が見つかりません'))
   })
 
   const badFroms = [
@@ -375,7 +378,6 @@ try {
 
   const clickHeaderButton = (label) =>
     page.evaluate(`[...document.querySelectorAll('header button')].find((b) => b.innerText === ${JSON.stringify(label)}).click()`)
-  const PROTECTED_TEXT = 'この画面は未実装です'
 
   await test('ログアウト処理中: 保護画面の内容を隠して「ログアウトしています」を表示し、ログアウト操作を重ねない → 完了後にログイン画面へ', async () => {
     await resetFake({ 'fake-auth:signout-delay': 1500 })
