@@ -541,6 +541,52 @@ try {
     await waitFor((s) => s.path === '/mypage', '登録後に元の画面へ')
   })
 
+  console.log('認証と商品閲覧の共存（フェイクの認証基盤）')
+
+  await test('商品一覧・詳細はセッション変更（ログイン・ユーザー切替・ログアウト）後も表示され、Authorization を送らない', async () => {
+    await resetFake()
+    const before = mock.requests.length
+    const clickCard = (title) => page.evaluate(`[...document.querySelectorAll('a.product-card')].find((a) => a.innerText.includes(${JSON.stringify(title)})).click()`)
+    const clickBack = () => page.evaluate(`[...document.querySelectorAll('main a')].find((a) => a.innerText.includes('商品一覧に戻る')).click()`)
+    const listOk = (x) => x.path.split('?')[0] === '/' && x.main.includes('Python入門 教科書') && x.main.includes('ワイヤレスイヤホン')
+    const detailOk = (title) => (x) => x.path.startsWith('/products/') && x.main.includes(title) && x.main.includes('商品の説明')
+    // 未ログイン
+    await open(`${fakeUrl}/`)
+    await waitFor(listOk, '未ログインの一覧')
+    await clickCard('Python入門 教科書')
+    await waitFor(detailOk('Python入門 教科書'), '未ログインの詳細')
+    // 詳細表示中にログイン（ヘッダーのリンク→ログイン→戻る）
+    await open(`${fakeUrl}/login`)
+    await login('alice@example.com', 'alice-password')
+    let s = await waitFor((x) => x.header.includes('alice@example.com') && listOk(x), 'ログイン後の一覧')
+    await clickCard('線形代数の参考書')
+    await waitFor(detailOk('線形代数の参考書'), 'ログイン中の詳細')
+    // 詳細表示中に他タブでユーザー切替（キャッシュ全除去）
+    await page.evaluate(`window.__fakeAuth.external('uid-bob')`)
+    s = await waitFor((x) => x.header.includes('bob@example.com') && detailOk('線形代数の参考書')(x), 'B 切替後も詳細が表示される')
+    assert.ok(!s.body.includes('見つかりません') && !s.alert, s.body)
+    await clickBack()
+    await waitFor(listOk, 'B 切替後の一覧（SPA 内遷移）')
+    // 一覧表示中に他タブでログアウト：公開画面なのでリダイレクトせず一覧を維持
+    await page.evaluate(`window.__fakeAuth.external(null)`)
+    s = await waitFor((x) => x.header.includes('ログイン') && !x.header.includes('bob') && listOk(x), 'ログアウト後の一覧')
+    await clickCard('ワイヤレスイヤホン')
+    s = await waitFor(detailOk('ワイヤレスイヤホン'), 'ログアウト後の詳細')
+    assert.ok(!s.alert, s.alert)
+    // ログアウト操作（ヘッダー）経由でも一覧が出ること
+    await open(`${fakeUrl}/login`)
+    await login('alice@example.com', 'alice-password')
+    await waitFor((x) => x.header.includes('alice@example.com') && listOk(x), '再ログイン後の一覧')
+    await page.evaluate(`[...document.querySelectorAll('header button')].find((b) => b.innerText.includes('ログアウト')).click()`)
+    await waitFor((x) => x.path === '/login', 'ログアウト操作後')
+    await open(`${fakeUrl}/`)
+    await waitFor(listOk, 'ログアウト操作後の一覧')
+    // 通信の確認：商品閲覧中にモック API へ Authorization 付きリクエストが届いていない
+    const reqs = mock.requests.slice(before)
+    assert.equal(reqs.filter((r) => r.authorization).length, 0, JSON.stringify(reqs.map((r) => r.path ?? r.url)))
+    console.log(`       （この間のモック API へのリクエスト ${reqs.length} 件、うち Authorization 付き 0 件）`)
+  })
+
   console.log('Firebase 未設定のビルド')
 
   await test('公開画面は表示でき、ログイン・登録は「利用できません」、保護画面はログイン画面へ（通信なし）', async () => {
@@ -555,8 +601,16 @@ try {
     }
     await open(`${unconfiguredUrl}/mypage`)
     s = await waitFor((x) => x.path === '/login' && x.main.includes('現在ログイン機能を利用できません'), 'ガード')
+    // 商品詳細は公開画面（ログイン画面へ移動しない）。UUID でない ID は「商品が見つかりません」（FE-03）
     await open(`${unconfiguredUrl}/products/42`)
-    await waitFor((x) => x.main.includes('productId: 42'), '公開の商品詳細')
+    s = await waitFor((x) => x.path === '/products/42' && x.main.includes('商品が見つかりません'), '存在しない商品の詳細')
+    assert.ok(!s.main.includes('現在ログイン機能を利用できません'), s.main)
+    await open(`${unconfiguredUrl}/products/0b9f3c2e-7a41-4d6b-9c1e-2f8a5d3b6c01`)
+    s = await waitFor(
+      (x) => x.path === '/products/0b9f3c2e-7a41-4d6b-9c1e-2f8a5d3b6c01' && x.main.includes('Python入門 教科書') && x.main.includes('商品の説明'),
+      '公開の商品詳細',
+    )
+    assert.ok(!s.main.includes('商品が見つかりません') && !s.main.includes('現在ログイン機能を利用できません'), s.main)
     assert.equal(mock.requests.length, before)
   })
 
