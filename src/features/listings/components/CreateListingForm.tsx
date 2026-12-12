@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Navigate } from 'react-router'
 import { ErrorMessage } from '@/components/ui/ErrorMessage'
 import { Loading } from '@/components/ui/Loading'
 import { paths } from '@/config/paths'
 import { useAuth } from '@/features/auth'
-import { ApiAbortError } from '@/lib/api-client'
+import { ApiAbortError, ApiNetworkError, ApiResponseFormatError, ApiError } from '@/lib/api-client'
 import { useBusyGuard } from '../hooks/use-busy-guard'
 import { useCategories } from '../hooks/use-categories'
 import { useImageEntries } from '../hooks/use-image-entries'
@@ -31,22 +31,22 @@ import './listings.css'
 export function CreateListingForm() {
   const { sessionId } = useAuth()
   const categories = useCategories()
-  const [round, setRound] = useState(0)
 
   if (categories.isPending) return <Loading label="カテゴリを読み込み中…" />
   if (categories.isError) {
-    return <ErrorMessage title="カテゴリを読み込めませんでした" error={categories.error} onRetry={() => void categories.refetch()} />
+    return (
+      <ErrorMessage
+        title="カテゴリを読み込めませんでした"
+        error={categories.error}
+        onRetry={() => void categories.refetch()}
+      />
+    )
   }
-  return (
-    <CreateListingFormInner
-      key={`${sessionId ?? 'none'}:${round}`}
-      categories={categories.data}
-      onReset={() => setRound((n) => n + 1)}
-    />
-  )
+  if (!categories.data.length) return <p>利用可能なカテゴリがありません。</p>
+  return <CreateListingFormInner key={`${sessionId ?? 'none'}`} categories={categories.data} />
 }
 
-function CreateListingFormInner({ categories, onReset }: { categories: Category[]; onReset: () => void }) {
+function CreateListingFormInner({ categories }: { categories: Category[] }) {
   const { captureSession, isCurrentSession } = useAuth()
   const guard = useBusyGuard()
   const images = useImageEntries()
@@ -106,26 +106,20 @@ function CreateListingFormInner({ categories, onReset }: { categories: Category[
           return
         }
         if (getApiErrorCode(error) === 'invalid_image') images.clearUploadIds()
+        if (
+          error instanceof ApiNetworkError ||
+          error instanceof ApiResponseFormatError ||
+          (error instanceof ApiError && error.status >= 500)
+        ) {
+          setFormError('送信結果を確認できません。再送する前にマイページで出品状況を確認してください。')
+          return
+        }
         setFormError(getListingErrorMessage(error))
       }
     })
   }
 
-  if (created) {
-    return (
-      <section className="card listing-panel" aria-live="polite">
-        <div className="listing-notice" role="status">
-          <p>「{created.name}」を出品しました。</p>
-        </div>
-        {/* 商品詳細への導線は統合時に追加する（products feature が正式 API に接続するまで、モックの商品は詳細に表示されない） */}
-        <Link to={paths.productEdit.getHref(created.id)}>出品した商品を編集する</Link>
-        <button type="button" onClick={onReset}>
-          続けて出品する
-        </button>
-      </section>
-    )
-  }
-
+  if (created) return <Navigate replace to={paths.productDetail.getHref(created.id)} />
   const disabled = guard.busy
   // 画像の追加・削除は入力欄の onChange を通らないため、件数のエラーは描画時に求める
   const imagesError = submitted && images.entries.length === 0 ? '画像を1枚以上選択してください' : undefined
@@ -137,7 +131,13 @@ function CreateListingFormInner({ categories, onReset }: { categories: Category[
         </p>
       )}
       <ListingImagesField images={images} error={imagesError} disabled={disabled} />
-      <ListingFormFields values={values} errors={errors} categories={categories} disabled={disabled} onChange={handleChange} />
+      <ListingFormFields
+        values={values}
+        errors={errors}
+        categories={categories}
+        disabled={disabled}
+        onChange={handleChange}
+      />
       <button type="submit" className="listing-submit" disabled={disabled || images.isChecking}>
         {uploader.uploading ? '画像をアップロード中…' : guard.busy ? '出品中…' : '出品する'}
       </button>

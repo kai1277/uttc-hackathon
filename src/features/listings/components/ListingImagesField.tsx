@@ -1,4 +1,4 @@
-import { useId, type ChangeEvent } from 'react'
+import { useState, useId, type ChangeEvent } from 'react'
 import type { ImageEntriesController } from '../hooks/use-image-entries'
 import { ACCEPT_IMAGE_TYPES } from '../utils/image-file'
 import { IMAGES_MAX } from '../utils/validation'
@@ -28,7 +28,8 @@ export function ListingImagesField({ images, error, disabled }: Props) {
         商品画像<span className="listing-required">必須</span>
       </span>
       <p className="listing-hint">
-        JPEG・PNG・WebP、1枚5MiBまで、1〜{IMAGES_MAX}枚（{entries.length}/{IMAGES_MAX}枚）。1枚目が一覧のサムネイルになります。
+        JPEG・PNG・WebP、1枚5MiBまで、1〜{IMAGES_MAX}枚（{entries.length}/{IMAGES_MAX}
+        枚）。1枚目が一覧のサムネイルになります。
       </p>
       <label htmlFor={inputId} className="listing-hint">
         画像を追加
@@ -68,7 +69,7 @@ export function ListingImagesField({ images, error, disabled }: Props) {
             return (
               <li key={entry.key} className="listing-image">
                 <span className="listing-image-order">{index + 1}</span>
-                <img src={src} alt={`${index + 1}枚目の画像`} />
+                {!src ? <span>画像を更新中…</span> : <Preview src={src} index={index} />}
                 <div className="listing-image-meta">
                   <p>{label}</p>
                   {state && <p className="listing-hint">{state}</p>}
@@ -106,5 +107,14 @@ export function ListingImagesField({ images, error, disabled }: Props) {
         </ol>
       )}
     </div>
+  )
+}
+
+function Preview({ src, index }: { src: string; index: number }) {
+  const [failed, setFailed] = useState<string | null>(null)
+  return failed === src ? (
+    <span>画像なし</span>
+  ) : (
+    <img src={src} alt={`${index + 1}枚目の画像`} onError={() => setFailed(src)} />
   )
 }

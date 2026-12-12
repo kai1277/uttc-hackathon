@@ -16,6 +16,7 @@ export type NewImageEntry = {
   file: File
   previewUrl: string
   status: 'checking' | 'ready'
+  expiresAt: number
   uploadId: string | null
   error: string | null
 }
@@ -66,14 +67,25 @@ export function useImageEntries(initialImages: readonly ItemImage[] = []) {
     const nextRejections: ImageRejection[] = []
     const room = IMAGES_MAX - entriesRef.current.length
     const accepted = files.slice(0, Math.max(room, 0))
-    files.slice(accepted.length).forEach((file) =>
-      nextRejections.push({ fileName: file.name, message: `画像は最大${IMAGES_MAX}枚までのため追加しませんでした` }),
-    )
+    files
+      .slice(accepted.length)
+      .forEach((file) =>
+        nextRejections.push({ fileName: file.name, message: `画像は最大${IMAGES_MAX}枚までのため追加しませんでした` }),
+      )
     const added: NewImageEntry[] = accepted.map((file) => {
       const previewUrl = URL.createObjectURL(file)
       objectUrlsRef.current.add(previewUrl)
       counterRef.current += 1
-      return { kind: 'new', key: `new:${counterRef.current}`, file, previewUrl, status: 'checking', uploadId: null, error: null }
+      return {
+        kind: 'new',
+        key: `new:${counterRef.current}`,
+        file,
+        previewUrl,
+        status: 'checking',
+        expiresAt: 0,
+        uploadId: null,
+        error: null,
+      }
     })
     commit([...entriesRef.current, ...added])
     setRejections(nextRejections)
@@ -111,7 +123,9 @@ export function useImageEntries(initialImages: readonly ItemImage[] = []) {
   }
 
   return {
-    entries,
+    entries: entries.map((e) =>
+      e.kind === 'existing' ? { ...e, url: initialImages.find((i) => i.id === e.imageId)?.url ?? e.url } : e,
+    ),
     rejections,
     /** 送信処理中に最新の一覧を参照する（state は再描画まで古い場合がある）。 */
     getEntries: () => entriesRef.current,
@@ -119,11 +133,12 @@ export function useImageEntries(initialImages: readonly ItemImage[] = []) {
     addFiles,
     remove,
     move,
-    setUploadId: (key: string, uploadId: string) => updateNew(key, { uploadId, error: null }),
+    setUploadId: (key: string, uploadId: string, expiresAt: number) =>
+      updateNew(key, { expiresAt, uploadId, error: null }),
     setUploadError: (key: string, error: string) => updateNew(key, { error }),
     /** 画像 ID が無効になった（invalid_image）場合に、次の送信で新しい画像をアップロードし直す。 */
     clearUploadIds: () =>
-      commit(entriesRef.current.map((e) => (e.kind === 'new' ? { ...e, uploadId: null } : e))),
+      commit(entriesRef.current.map((e) => (e.kind === 'new' ? { ...e, expiresAt: 0, uploadId: null } : e))),
   }
 }
 

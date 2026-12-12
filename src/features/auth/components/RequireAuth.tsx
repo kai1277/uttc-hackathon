@@ -1,4 +1,5 @@
-import { Fragment, type ReactNode } from 'react'
+import { Registration } from './Registration'
+import { type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { Loading } from '@/components/ui/Loading'
 import { paths } from '@/config/paths'
@@ -26,5 +27,5 @@ export function RequireAuth({ children }: RequireAuthProps) {
     const from = `${location.pathname}${location.search}${location.hash}`
     return <Navigate to={paths.login.getHref()} replace state={{ from }} />
   }
-  return <Fragment key={auth.sessionId}>{children}</Fragment>
+  return <Registration key={auth.sessionId}>{children}</Registration>
 }

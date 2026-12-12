@@ -26,9 +26,9 @@ async function simulate(signal: AbortSignal | undefined): Promise<void> {
   }
 }
 
-export async function getProducts(signal?: AbortSignal) {
+export async function getProducts(filters:Parameters<typeof realGetProducts>[0],signal?: AbortSignal) {
   await simulate(signal)
-  return realGetProducts(signal)
+  return realGetProducts(filters,signal)
 }
 
 export async function getProduct(productId: string, signal?: AbortSignal) {

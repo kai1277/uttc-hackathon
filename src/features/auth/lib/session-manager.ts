@@ -50,7 +50,7 @@ import {
 
 const INITIALIZING: AuthState = { status: 'initializing', user: null, sessionId: null }
 const UNAVAILABLE: AuthState = { status: 'unavailable', user: null, sessionId: null }
-const SIGNED_OUT: AuthState = { status: 'signed-out', user: null, sessionId: null }
+const SIGNED_OUT = { status: 'signed-out', user: null, sessionId: null } as const
 const SIGNING_OUT: AuthState = { status: 'signing-out', user: null, sessionId: null }
 const SIGN_OUT_FAILED: AuthState = { status: 'sign-out-failed', user: null, sessionId: null }
 
@@ -88,7 +88,7 @@ export type AuthSessionManager = {
   signIn(email: string, password: string): Promise<void>
   signUp(email: string, password: string): Promise<void>
   /** 旧セッションの通信・キャッシュを即座に破棄してから、認証基盤のログアウトを行う。 */
-  signOut(): Promise<void>
+  signOut(reason?: 'expired'): Promise<void>
   /** 現在の認証セッションの参照（未ログイン等は null）。Mutation の開始時に捕捉する。 */
   captureSession(): AuthSessionRef | null
   /** 捕捉した参照が、現在も有効な同じセッションか。副作用（キャッシュ更新・遷移・表示）の直前に確認する。 */
@@ -136,9 +136,12 @@ export function createAuthSessionManager(adapter: AuthAdapter | null, queryClien
       user,
       apiSession: {
         signal: controller.signal,
-        getIdToken: async () => {
+        reauthenticate: () => {
+          if (active === session) void manager.signOut('expired').catch(() => undefined)
+        },
+        getIdToken: async (force) => {
           try {
-            return await session.user.getIdToken()
+            return await session.user.getIdToken(force)
           } catch (error) {
             // Firebase のエラー（message 等）は外に出さず、通信失敗かどうかだけを伝える
             const network = getAuthErrorCode(error) === 'auth/network-request-failed'
@@ -250,7 +253,7 @@ export function createAuthSessionManager(adapter: AuthAdapter | null, queryClien
     handleUser(user)
   }
 
-  return {
+  const manager: AuthSessionManager = {
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener)
@@ -297,11 +300,8 @@ export function createAuthSessionManager(adapter: AuthAdapter | null, queryClien
       if (adapter) setState(INITIALIZING)
     },
     signIn: (email, password) => runSignInOperation('sign-in', (a) => a.signIn(email, password)),
-    signUp: (email, password) =>
-      // TODO(ARCH-01): ここで成功するのは Firebase アカウントの作成まで。アプリ側ユーザーの登録（POST /api/users）
-      // と、その失敗時の回復は API 契約の確定後に実装する（Firebase 認証の成功＝アプリユーザー登録完了ではない）。
-      runSignInOperation('sign-up', (a) => a.signUp(email, password)),
-    async signOut() {
+    signUp: (email, password) => runSignInOperation('sign-up', (a) => a.signUp(email, password)),
+    async signOut(reason) {
       if (!adapter) return
       if (!isLive(lifecycle)) throw new AuthOperationCancelledError()
       if (state.status === 'signed-out') return
@@ -320,7 +320,7 @@ export function createAuthSessionManager(adapter: AuthAdapter | null, queryClien
       finishOperation(op)
       // 成功・失敗のどちらでも、認証基盤の現在のユーザーで結果を確定する
       if (adapter.currentUser() === null) {
-        setState(SIGNED_OUT)
+        setState(reason === 'expired' ? { ...SIGNED_OUT, expired: true } : SIGNED_OUT)
         return
       }
       setState(SIGN_OUT_FAILED)
@@ -328,10 +328,7 @@ export function createAuthSessionManager(adapter: AuthAdapter | null, queryClien
     },
     captureSession: () => (isLive(lifecycle) && active ? active.ref : null),
     isCurrentSession: (ref) =>
-      ref != null &&
-      isLive(lifecycle) &&
-      active !== null &&
-      active.ref === ref &&
-      !active.controller.signal.aborted,
+      ref != null && isLive(lifecycle) && active !== null && active.ref === ref && !active.controller.signal.aborted,
   }
+  return manager
 }

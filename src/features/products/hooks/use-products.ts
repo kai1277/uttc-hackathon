@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
+import { imageQueryOptions } from '@/hooks/use-signed-images'
 import { getProducts } from '../api/get-products'
+import type { ProductListFilters } from '../types'
 import { productKeys } from './query-keys'
-
-/** 商品一覧の取得状態（リトライ等は共通 QueryClient の既定に従う）。 */
-export function useProducts() {
+export function useProducts(filters: ProductListFilters, enabled: boolean) {
   return useQuery({
-    queryKey: productKeys.list(),
-    queryFn: ({ signal }) => getProducts(signal),
+    ...imageQueryOptions,
+    queryKey: [...productKeys.list(), filters],
+    enabled,
+    queryFn: ({ signal }) => getProducts(filters, signal),
   })
 }

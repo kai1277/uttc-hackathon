@@ -29,15 +29,20 @@ export function useImageUploader(images: ImageEntriesController) {
         ids.push(entry.imageId)
         continue
       }
-      if (entry.uploadId) {
+      if (entry.uploadId && entry.expiresAt > Date.now()) {
         ids.push(entry.uploadId)
         continue
       }
       if (!isCurrentSession(session)) throw new ApiAbortError()
+      if (!entry.file) {
+        images.setUploadError(entry.key, 'ファイルを選び直してください')
+        failed = true
+        continue
+      }
       try {
         const result = await upload.mutateAsync({ session, input: entry.file })
         if (!isCurrentSession(session)) throw new ApiAbortError()
-        images.setUploadId(entry.key, result.id)
+        images.setUploadId(entry.key, result.id, Date.parse(result.expires_at))
         ids.push(result.id)
       } catch (error) {
         if (error instanceof ApiAbortError || !isCurrentSession(session)) throw new ApiAbortError()
@@ -46,6 +51,12 @@ export function useImageUploader(images: ImageEntriesController) {
       }
     }
     if (failed) throw new ImageUploadFailedError()
+    for (const e of images.getEntries()) {
+      if (e.kind === 'new' && e.expiresAt <= Date.now()) {
+        images.setUploadError(e.key, '有効期限が切れました。もう一度送信するか画像を選び直してください')
+        throw new ImageUploadFailedError()
+      }
+    }
     return ids
   }
 

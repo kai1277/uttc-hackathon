@@ -75,6 +75,10 @@ node scripts/verify/health-ui.verify.mjs    # /dev/health 画面・各ルート�
 node scripts/verify/error-ui.verify.mjs     # ErrorMessage / RouteErrorBoundary が生のエラーを表示しないこと
 node scripts/verify/auth-session.verify.mjs # 認証付きリクエスト・セッション切替・認証操作の競合・ログアウト失敗・Mutation のセッション照合・認証エラー文言（Firebase には接続しない）
 node scripts/verify/auth-ui.verify.mjs      # ログイン・登録・ログアウト・認証ガード・本番ビルドの内容（Chrome が必要。認証基盤はフェイク）
+node scripts/verify/products-data.verify.mjs      # 契約・検索・認証再試行・AI
+node scripts/verify/products-ui.verify.mjs        # 商品一覧・詳細（Chrome）
+node scripts/verify/transactions-data.verify.mjs  # 購入・取引・プロフィール
+node scripts/verify/transactions-ui.verify.mjs    # 登録・出品・画像・AI・購入・取引（Chrome）
 ```
 
 **検証（必須）:** 実装完了時は `npm run lint` と `npm run build` を実行し、両方が通ることを確認する（CI と同じ内容）。`lib/`・`components/ui/ErrorMessage.tsx`・`components/errors/`・health feature を変更した場合は、上記の検証スクリプトも実行する。`lib/api-client.ts`・`app/router.tsx`・`components/layout/`・auth feature を変更した場合は、auth の 2 つの検証スクリプトも実行する。
@@ -137,7 +141,8 @@ src/
 - ログアウトは開始時点で旧セッションの通信中断・キャッシュ除去を行い、完了まで `status: 'signing-out'`、Firebase のログアウトを確認できなければ `'sign-out-failed'`（再試行を促す）になる。どちらの状態でも認証付き通信は `ApiAuthError('no-session')`、保護画面は表示しない（`RequireAuth`／`GuestOnly` がログアウト状況を表示する）。
 - ログイン・登録・ログアウトは同時に 1 つだけ（実行中に別の操作を始めると `AuthBusyError`）。Provider の停止・ユーザーの切替などで無効になった操作の結果は `AuthOperationCancelledError` になるため、画面ではエラー表示・画面遷移をしない（`isAuthOperationCancelled` で判定）。
 - 認証セッションの所有者は `AuthProvider` の session-manager。api-client への登録は `registerAuthSessionProvider()` の戻り値（`unregister`）で行い、置き換えられた古い登録の解除は新しい登録に影響しない。別の登録に置き換えられた時点で旧 manager には同期的に通知され、旧セッションの通信・認証操作・購読はその場で無効になる。認証状態の通知は、受信時の Firebase の `currentUser` と一致する場合だけ反映する（遅れて届いた古い通知は無視）。直接呼び出さない（`features/auth` の内部で行う）。
-- 401 / 403 の自動リトライ・自動ログアウトはしない（`ApiError` のまま返る。方針は ARCH-01 の確定後に決める）。
+- 認証付き GET と、認証依存関数が業務処理前に拒否することを確認した更新 API に限り、401 で同じ開始セッションのトークンを強制更新して1回再試行する。更新は `unauthorized` の明示が必要。購入 POST は対象外。再度401なら現在のセッションのみ終了する。403・429・5xx・通信障害で Mutation を再送しない。
+- Firebase 認証と内部登録は別に扱う。登録状態は auth の `useMe` で共有し、保護画面の表示には取得成功が必要。画像は `FormData` を共通クライアントに渡し Content-Type はブラウザに任せる。
 - 認証エラーの表示は `features/auth` の固定文言を使い、Firebase の `error.message`・エラーコード・入力値を表示・出力しない。ID トークン・パスワードを URL・ログ・例外メッセージに含めない。
 
 ### エラー表示と診断情報

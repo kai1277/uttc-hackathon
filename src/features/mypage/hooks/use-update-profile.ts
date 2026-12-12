@@ -1,6 +1,5 @@
 import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query'
 import { type AuthSessionRef, useAuth } from '@/features/auth'
-import { transactionKeys } from '@/features/transactions'
 import { ApiAbortError } from '@/lib/api-client'
 import { updateMe } from '../api/update-me'
 import type { UserMe } from '../types'
@@ -22,20 +21,18 @@ type SessionCheck = { isCurrentSession: (ref: AuthSessionRef) => boolean }
 export function buildUpdateProfileOptions({ queryClient, auth }: { queryClient: QueryClient; auth: SessionCheck }) {
   return {
     retry: false as const,
-    mutationFn: ({ session, displayName }: UpdateProfileVariables): Promise<UserMe> => {
+    networkMode: 'always' as const,
+    mutationFn: async ({ session, displayName }: UpdateProfileVariables): Promise<UserMe> => {
       // 通信の直前に照合する（この後の呼び出しまでに await を挟まない）
       if (!auth.isCurrentSession(session)) return Promise.reject(new ApiAbortError())
-      // isSessionActive: モックが状態を変更する直前（往路の遅延の後）にも照合する（暫定・モック専用）
-      return updateMe(
-        { display_name: displayName },
-        { actorUid: session.uid, isSessionActive: () => auth.isCurrentSession(session) },
-      )
+      const result = await updateMe({ display_name: displayName })
+      if (!auth.isCurrentSession(session)) throw new ApiAbortError()
+      return result
     },
     onSuccess: (me: UserMe, { session }: UpdateProfileVariables) => {
       if (!auth.isCurrentSession(session)) return
       queryClient.setQueryData(mypageKeys.me(session.uid), me)
-      // 取引に表示される購入者・出品者の表示名を更新するため
-      void queryClient.invalidateQueries({ queryKey: transactionKeys.all(session.uid) })
+      void queryClient.invalidateQueries({ queryKey: ['products', 'detail'] })
     },
   }
 }

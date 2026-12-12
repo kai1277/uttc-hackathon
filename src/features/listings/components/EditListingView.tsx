@@ -1,3 +1,5 @@
+import { ApiError } from '@/lib/api-client'
+import { useSignedImages } from '@/hooks/use-signed-images'
 import { useState } from 'react'
 import { ErrorMessage } from '@/components/ui/ErrorMessage'
 import { Loading } from '@/components/ui/Loading'
@@ -24,6 +26,7 @@ export function EditListingView({ itemId: rawItemId }: { itemId: string | undefi
   const itemId = parseItemId(rawItemId)
   const { sessionId } = useAuth()
   const item = useItem(itemId)
+  const images = useSignedImages(itemId ?? '', item)
   const me = useMe()
   const categories = useCategories()
   // 編集の保存と取り下げを同時に実行しないよう、1 つのガードを共有する
@@ -31,18 +34,27 @@ export function EditListingView({ itemId: rawItemId }: { itemId: string | undefi
   const [notice, setNotice] = useState<ListingNotice | null>(null)
 
   if (!itemId) return <ErrorMessage title="商品が見つかりません" />
-  if (item.isError) {
+  if (item.isError && (!item.data || images.expired || (item.error instanceof ApiError && item.error.status < 500))) {
     if (getApiErrorCode(item.error) === 'not_found') return <ErrorMessage title="商品が見つかりません" />
     return <ErrorMessage title="商品を読み込めませんでした" error={item.error} onRetry={() => void item.refetch()} />
   }
   if (me.isError) {
-    return <ErrorMessage title="ユーザー情報を読み込めませんでした" error={me.error} onRetry={() => void me.refetch()} />
+    return (
+      <ErrorMessage title="ユーザー情報を読み込めませんでした" error={me.error} onRetry={() => void me.refetch()} />
+    )
   }
   if (categories.isError) {
-    return <ErrorMessage title="カテゴリを読み込めませんでした" error={categories.error} onRetry={() => void categories.refetch()} />
+    return (
+      <ErrorMessage
+        title="カテゴリを読み込めませんでした"
+        error={categories.error}
+        onRetry={() => void categories.refetch()}
+      />
+    )
   }
   if (item.isPending || me.isPending || categories.isPending) return <Loading label="商品を読み込み中…" />
 
+  if (!categories.data.length) return <p>利用可能なカテゴリがありません。</p>
   const detail = item.data
   const noticeBox = notice && (
     <div className={notice.kind === 'success' ? 'listing-notice' : 'listing-warning'} role="status">
@@ -79,13 +91,15 @@ export function EditListingView({ itemId: rawItemId }: { itemId: string | undefi
     <>
       {noticeBox}
       {/* 保存後（updated_at の変化）・セッション切替時は最新の商品情報でフォームを作り直す */}
-      <EditListingForm
-        key={`${sessionId ?? 'none'}:${detail.updated_at}`}
-        item={detail}
-        categories={categories.data}
-        guard={guard}
-        onNotice={setNotice}
-      />
+      <div onErrorCapture={images.onErrorCapture}>
+        <EditListingForm
+          key={`${sessionId ?? 'none'}:${detail.id}:${detail.updated_at}`}
+          item={images.expired ? { ...detail, images: detail.images.map((i) => ({ ...i, url: '' })) } : detail}
+          categories={categories.data}
+          guard={guard}
+          onNotice={setNotice}
+        />
+      </div>
       <WithdrawListingPanel key={`withdraw:${sessionId ?? 'none'}`} item={detail} guard={guard} onNotice={setNotice} />
     </>
   )

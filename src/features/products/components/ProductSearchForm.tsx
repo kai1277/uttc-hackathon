@@ -12,7 +12,7 @@ const isProductSort = (value: string): value is ProductSort => sortOptions.some(
 
 type ProductSearchFormProps = {
   filters: ProductListFilters
-  categoryLabels: readonly string[]
+  categoryLabels: readonly { id: string; name: string }[]
   canReset: boolean
   onSearch: (keyword: string) => void
   onCategoryChange: (category: string | null) => void
@@ -51,7 +51,7 @@ export function ProductSearchForm({
             type="search"
             defaultValue={filters.keyword}
             maxLength={KEYWORD_MAX_LENGTH}
-            placeholder="商品名で検索"
+            placeholder="商品名で検索（5語まで）"
             autoComplete="off"
           />
           <button type="submit">検索</button>
@@ -66,8 +66,8 @@ export function ProductSearchForm({
         >
           <option value="">すべてのカテゴリ</option>
           {categoryLabels.map((label) => (
-            <option key={label} value={label}>
-              {label}
+            <option key={label.id} value={label.id}>
+              {label.name}
             </option>
           ))}
         </select>

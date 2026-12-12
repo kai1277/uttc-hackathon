@@ -2,6 +2,7 @@
 // 応答シナリオは次のどちらかで選ぶ。
 //   1. パスの先頭に /s/<scenario> を付ける（例: /s/broken-json/health）
 //   2. setScenario(name) で既定シナリオを切り替える（/health 等をそのまま叩く UI 検証用）
+import {catalogResponse} from './fixtures/catalog.mjs'
 import http from 'node:http'
 
 /** 画面に表示されてはいけない診断文字列の目印 */
@@ -131,6 +132,10 @@ export async function startMockApi() {
     res.on('close', () => {
       if (!res.writableEnded) record.aborted = true
     })
+    if(['/api/me','/api/categories','/api/items'].includes(path)||path.startsWith('/api/items/')||path.startsWith('/api/users/')){
+ const data=catalogResponse(path,url.searchParams)
+ return json(res,data?200:404,data??{error:{code:'not_found'}})
+ }
     const handler = scenarios[name]
     if (!handler) {
       json(res, 400, { detail: `unknown scenario ${name}` })

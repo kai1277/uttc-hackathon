@@ -1,6 +1,6 @@
 /**
  * Firebase Authentication 上のユーザー（アプリ内部のユーザー＝バックエンドの UUID とは別物）。
- * uid は Firebase UID。アプリ内部のユーザー ID（UUID）は ARCH-01 確定後に GET /api/me 等で扱う。
+ * uid は Firebase UID。アプリ内部のユーザー ID（UUID）は GET /api/meで扱う。
  */
 export type AuthUser = {
   readonly uid: string
@@ -22,6 +22,7 @@ export type AuthState =
       readonly status: 'initializing' | 'unavailable' | 'signed-out' | 'signing-out' | 'sign-out-failed'
       readonly user: null
       readonly sessionId: null
+      readonly expired?:boolean
     }
   | { readonly status: 'signed-in'; readonly user: AuthUser; readonly sessionId: number }
 
@@ -41,7 +42,7 @@ export type AuthSessionRef = {
 export type AdapterUser = {
   readonly uid: string
   readonly email: string | null
-  getIdToken(): Promise<string>
+  getIdToken(force?:boolean): Promise<string>
 }
 
 /**

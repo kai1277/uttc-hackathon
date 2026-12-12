@@ -19,11 +19,20 @@ import { AuthNav, RequireAuth } from '@/features/auth'
 import { mockControl, mockRequest } from '@/features/transactions/mocks/marketplace-mock'
 import '@/index.css'
 
+import {marketplaceFetch} from './marketplace-fetch.mjs'
+const market=marketplaceFetch(mockRequest,()=>JSON.parse(localStorage.getItem('fake-auth:user')||'{}').uid)
+import { ProductNewRoute } from '@/app/routes/product-new'
+import { ProductEditRoute } from '@/app/routes/product-edit'
+import { categories } from './catalog.mjs'
+import {installListingApi} from './listing-fetch.mjs'
+installListingApi(market,categories)
 const router = createHashRouter([
   {
     element: <MainLayout actions={<AuthNav />} />,
     children: [
       { path: '/', element: <p>home</p> },
+      {path:'/products/new',element:<RequireAuth><ProductNewRoute/></RequireAuth>},
+      {path:'/products/:productId/edit',element:<RequireAuth><ProductEditRoute/></RequireAuth>},
       { path: '/products/:productId', element: <ProductDetailRoute /> },
       { path: '/products/:productId/purchase', element: <RequireAuth><ProductPurchaseRoute /></RequireAuth> },
       { path: '/login', element: <LoginRoute /> },

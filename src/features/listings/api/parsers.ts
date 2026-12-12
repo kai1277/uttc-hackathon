@@ -13,13 +13,13 @@ import {
   type ItemDetail,
   type ItemImage,
   type ItemStatus,
-  type UserMe,
   type UserPublic,
 } from '../types'
 import { isUuid } from '../utils/uuid'
 
 const isString = (v: unknown): v is string => typeof v === 'string'
 const isNonEmptyString = (v: unknown): v is string => isString(v) && v.length > 0
+const isDate = (v: unknown): v is string => isString(v) && Number.isFinite(Date.parse(v))
 const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v)
 const isPrice = (v: unknown): v is number => isInt(v) && v >= 1 && v <= 9_999_999
 const isCondition = (v: unknown): v is ItemCondition => ITEM_CONDITIONS.some((c) => c === v)
@@ -30,10 +30,15 @@ const isCategory = (v: unknown): v is Category =>
   isRecord(v) && isUuid(v.id) && isNonEmptyString(v.name) && isInt(v.sort_order) && v.sort_order >= 0
 
 const isUserPublic = (v: unknown): v is UserPublic =>
-  isRecord(v) && isUuid(v.id) && isNonEmptyString(v.display_name) && isString(v.created_at)
+  isRecord(v) && isUuid(v.id) && isNonEmptyString(v.display_name) && isDate(v.created_at)
 
 const isItemImage = (v: unknown): v is ItemImage =>
-  isRecord(v) && isUuid(v.id) && isNonEmptyString(v.url) && isInt(v.sort_order) && v.sort_order >= 0 && v.sort_order <= 4
+  isRecord(v) &&
+  isUuid(v.id) &&
+  isNonEmptyString(v.url) &&
+  isInt(v.sort_order) &&
+  v.sort_order >= 0 &&
+  v.sort_order <= 4
 
 const isItemDetail = (v: unknown): v is ItemDetail =>
   isRecord(v) &&
@@ -50,8 +55,9 @@ const isItemDetail = (v: unknown): v is ItemDetail =>
   v.images.length >= 1 &&
   v.images.length <= 5 &&
   v.images.every(isItemImage) &&
-  isString(v.created_at) &&
-  isString(v.updated_at)
+  new Set(v.images.map((i) => i.id)).size === v.images.length &&
+  isDate(v.created_at) &&
+  isDate(v.updated_at)
 
 const formatError = () => new ApiResponseFormatError({ status: 200, url: '', problem: 'invalid-json' })
 
@@ -75,7 +81,8 @@ export function parseImageUpload(value: unknown): ImageUpload {
     value.size_bytes < 1 ||
     value.size_bytes > 5_242_880 ||
     !isString(value.created_at) ||
-    !isString(value.expires_at)
+    !isString(value.expires_at) ||
+    !(Date.parse(value.expires_at) > Date.parse(value.created_at))
   ) {
     throw formatError()
   }
@@ -88,9 +95,42 @@ export function parseImageUpload(value: unknown): ImageUpload {
   }
 }
 
-export function parseUserMe(value: unknown): UserMe {
-  if (!isRecord(value)) throw formatError()
-  const updatedAt = value.updated_at
-  if (!isUserPublic(value) || !isString(updatedAt)) throw formatError()
-  return { id: value.id, display_name: value.display_name, created_at: value.created_at, updated_at: updatedAt }
+export function parsePage(v: unknown) {
+  if (
+    !isRecord(v) ||
+    !Array.isArray(v.items) ||
+    !isInt(v.total) ||
+    v.total < 0 ||
+    !isInt(v.limit) ||
+    v.limit < 1 ||
+    !isInt(v.offset) ||
+    v.offset < 0
+  )
+    throw formatError()
+  const items = v.items.map((i: unknown) => {
+    if (
+      !isRecord(i) ||
+      !isUuid(i.id) ||
+      !isUuid(i.category_id) ||
+      !isUuid(i.seller_id) ||
+      !isPrice(i.price) ||
+      !isNonEmptyString(i.name) ||
+      !isStatus(i.status) ||
+      !isCondition(i.condition) ||
+      !isNonEmptyString(i.thumbnail_url) ||
+      !isString(i.created_at) ||
+      !Number.isFinite(Date.parse(i.created_at))
+    )
+      throw formatError()
+    return {
+      id: i.id,
+      name: i.name,
+      price: i.price,
+      status: i.status,
+      category_id: i.category_id,
+      thumbnail_url: i.thumbnail_url,
+      created_at: i.created_at,
+    }
+  })
+  return { items, total: v.total, limit: v.limit, offset: v.offset }
 }

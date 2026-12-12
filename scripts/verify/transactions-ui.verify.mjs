@@ -61,7 +61,7 @@ async function startDevServer() {
   const envDir = await tempDir('verify-env-')
   const cacheDir = await tempDir('verify-vite-cache-')
   const port = await freePort()
-  const server = await withIsolatedEnv({}, () =>
+  const server = await withIsolatedEnv({VITE_API_BASE_URL:"https://fixture.invalid"}, () =>
     createServer({
       root,
       envDir,
@@ -161,7 +161,7 @@ try {
   const external = []
   page.on('Network.requestWillBeSent', ({ request }) => {
     const url = new URL(request.url)
-    if (!['127.0.0.1', 'localhost'].includes(url.hostname) && url.protocol !== 'data:') external.push(url.origin)
+    if (!['127.0.0.1', 'localhost'].includes(url.hostname) && !['data:','blob:'].includes(url.protocol)) external.push(url.origin)
   })
 
   const read = () => page.evaluate(READ_STATE)
@@ -202,7 +202,7 @@ try {
     })()`)
   const clickLink = (text) =>
     page.evaluate(`(() => {
-      const a = [...document.querySelectorAll('main a')].find((x) => x.innerText.includes(${JSON.stringify(text)}))
+      const a = [...document.querySelectorAll('main a[href*="/transactions/"]')].find((x) => x.innerText.includes(${JSON.stringify(text)}))
       if (!a) throw new Error('リンクがありません: ' + ${JSON.stringify(text)})
       a.click()
     })()`)
@@ -455,6 +455,164 @@ try {
     assert.ok(!s.main.includes('購入状況を確認中'), '確認中の表示が残っている')
     // bob から見ると商品は取引中（alice の購入はサーバー側で成立している）
     await waitFor((x) => x.main.includes('この商品は現在購入できません'), 'bob の画面')
+  })
+
+  const field = (selector, value) =>
+    page.evaluate(`(()=>{
+ const el=document.querySelector(${JSON.stringify(selector)})
+ Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value').set.call(el,${JSON.stringify(value)})
+ el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}))
+ })()`)
+  const nameField = 'input[id$="-name"]'
+  const description = () => page.evaluate("document.querySelector('textarea').value")
+  await test('403 の区別・登録失敗後の再開・409 後の本人確認', async () => {
+    await start('uid-alice', '#/')
+    await page.evaluate("window.fixture.registrationMode='forbidden';window.__fakeAuth.external('uid-bob')")
+    await go('#/products/new')
+    await waitFor((s) => s.main.includes('登録状況を確認できません'), '権限エラー')
+    await page.evaluate("window.fixture.registrationMode='user_not_registered'")
+    await clickButton('再試行')
+    await waitFor((s) => s.main.includes('登録を完了'), '内部登録')
+    await field('main input', '  再開  ')
+    await clickButton('登録を完了', 2)
+    await waitFor((s) => s.main.includes('登録を確認できません'), '登録失敗')
+    await clickButton('登録を完了')
+    await waitFor((s) => s.main.includes('AIで説明文'), '保護画面')
+    assert.deepEqual(await page.evaluate('window.fixture.registration'), [
+      { display_name: '再開' },
+      { display_name: '再開' },
+    ])
+  })
+  await test('AI 生成・編集中の保護・採用・429 待機・通信失敗', async () => {
+    await start('uid-alice', '#/products/new')
+    await waitFor((s) => s.main.includes('AIで説明文'), '出品画面')
+    await field(nameField, ' 資料 ')
+    await field('textarea', '原文')
+    await field('.listing-ai input', ' 補足 ')
+    await field('input[id$="-price"]', '2500')
+    await clickButton('AIで説明文', 2)
+    await field('textarea', '手入力')
+    await waitFor((s) => s.main.includes('上書きして採用'), '生成結果')
+    assert.equal(await description(), '手入力')
+    assert.deepEqual(await page.evaluate('fixture.ai'), [{ auth: true, data: { name: '資料', notes: '補足' } }])
+    await clickButton('上書きして採用')
+    assert.equal(await description(), '候補 <b>文字</b>')
+    await field('textarea', '編集後')
+    await page.evaluate("fixture.mode='limit'")
+    await clickButton('AIで説明文')
+    await waitFor((s) => s.main.includes('再試行まで'), '429')
+    assert.equal(await page.evaluate("document.querySelector('.listing-ai button').disabled"), true)
+    await waitFor((s) => s.main.includes('再試行できます'), '待機終了')
+    assert.equal(await page.evaluate('fixture.ai.length'), 2)
+    await page.evaluate("fixture.mode='offline'")
+    await clickButton('AIで説明文')
+    await delay(550)
+    assert.equal(await description(), '編集後')
+    assert.equal(await page.evaluate('fixture.ai.length'), 3)
+    assert.ok(!(await read()).main.includes('private diagnostic'))
+  })
+  await test('AI 生成中の画面離脱とアカウント切替', async () => {
+    for (const action of ["location.hash='#/'", "window.__fakeAuth.external('uid-bob')"]) {
+      await start('uid-alice', '#/products/new')
+      await waitFor((s) => s.main.includes('AIで説明文'), 'フォーム')
+      await field(nameField, '試験')
+      await clickButton('AIで説明文')
+      await waitFor((s) => s.main.includes('生成中'), '生成中')
+      await page.evaluate(action)
+      await delay(550)
+      assert.ok(!(await read()).main.includes('候補'))
+    }
+  })
+  const prepareListing = async () => {
+    await start('uid-alice', '#/products/new')
+    await waitFor((s) => s.main.includes('AIで説明文'), '出品画面')
+    await field(nameField, '新品テスト')
+    await field('textarea', '説明')
+    await field('input[id$="-price"]', '2500')
+    await field('select', await page.evaluate("document.querySelector('select').options[1].value"))
+    await field('select[id$="-condition"]', 'good')
+    await page.evaluate(`(async()=>{
+ const c=document.createElement('canvas')
+ const blob=await new Promise(r=>c.toBlob(r))
+ const dt=new DataTransfer()
+ for(const name of ['a.png','b.png','c.png'])dt.items.add(new File([blob],name,{type:'image/png'}))
+ const input=document.querySelector('input[type=file]')
+ input.files=dt.files
+ input.dispatchEvent(new Event('change',{bubbles:true}))
+ })()`)
+    await waitFor((s) => s.main.includes('c.png') && !s.main.includes('確認中'), '画像')
+    await page.evaluate(`document.querySelector('[aria-label="3枚目を削除"]').click()`)
+    await page.evaluate(`document.querySelector('[aria-label="2枚目を前へ移動"]').click()`)
+  }
+  await test('期限切れと invalid_image から明示操作で再アップロード', async () => {
+    await prepareListing()
+    await page.evaluate("fixture.mode='expired';fixture.failImage=0")
+    await clickButton('出品する')
+    await waitFor((s) => s.main.includes('有効期限が切れました'), '期限切れ')
+    assert.equal(await page.evaluate('fixture.items.length'), 0)
+    await page.evaluate("fixture.mode='invalid'")
+    await clickButton('出品する')
+    await waitFor((s) => s.main.includes('画像が無効'), '無効な画像')
+    assert.equal(await page.evaluate('fixture.items.length'), 1)
+    await page.evaluate("fixture.mode='normal'")
+    await clickButton('出品する')
+    await waitFor((s) => s.main.includes('商品を編集する'), '再選択不要で復旧')
+    const { uploads, items } = await page.evaluate('fixture')
+    assert.equal(uploads.length, 6)
+    assert.deepEqual(
+      items[1].image_ids,
+      uploads.slice(4).map((u) => u.id),
+    )
+  })
+  await test('アップロード中・出品中のユーザー切替で旧IDと画面遷移を破棄', async () => {
+    for (const mode of ['uploadSlow', 'createSlow']) {
+      await prepareListing()
+      await page.evaluate("fixture.mode='" + mode + "';fixture.failImage=0")
+      await clickButton('出品する')
+      await waitFor((s) => s.main.includes(mode === 'uploadSlow' ? 'アップロード中' : '出品中…'), '処理開始')
+      await page.evaluate("window.__fakeAuth.external('uid-bob')")
+      await delay(850)
+      const state = await read()
+      assert.equal(state.hash, '#/products/new')
+      assert.ok(!state.main.includes('a.png'))
+      assert.equal(await page.evaluate('fixture.items.length'), mode === 'uploadSlow' ? 0 : 1)
+    }
+  })
+  await test('画像並べ替え・削除・部分失敗復旧、出品・署名URL再取得、編集、取り下げ', async () => {
+    await prepareListing()
+    await clickButton('出品する', 2)
+    await waitFor((s) => s.main.includes('アップロードできなかった'), '部分失敗')
+    await clickButton('出品する')
+    await waitFor((s) => s.main.includes('商品を編集する'), '詳細')
+    await delay(350)
+    const result = await page.evaluate('window.fixture')
+    assert.deepEqual(
+      result.uploads.map((u) => u.name),
+      ['b.png', 'a.png', 'a.png'],
+    )
+    assert.ok(result.uploads.every((u) => u.auth && u.multipart))
+    assert.deepEqual(result.items[0].image_ids, [result.uploads[0].id, result.uploads[2].id])
+    assert.ok(result.reads.length && result.reads.every((value) => !value))
+    await page.evaluate(
+      "fixture.broken=true;document.querySelectorAll('main img').forEach(img=>img.dispatchEvent(new Event('error')))",
+    )
+    await waitFor((s) => s.main.includes('画像なし'), '画像の代替表示')
+    await delay(300)
+    assert.equal(await page.evaluate('fixture.reads.length'), result.reads.length + 1)
+    await page.evaluate('fixture.broken=false')
+    await page.evaluate("document.querySelector('main a[href$=edit]').click()")
+    await waitFor((s) => s.main.includes('変更を保存する'), '編集')
+    await field(nameField, '変更済み')
+    await clickButton('変更を保存する')
+    await waitFor((s) => s.main.includes('保存しました'), '保存')
+    assert.deepEqual(await page.evaluate('fixture.items[1]'), { name: '変更済み' })
+    await clickButton('出品を取り下げる')
+    await clickButton('取り下げる')
+    await waitFor((s) => s.main.includes('取り下げ済み'), '取り下げ')
+    const hash = (await read()).hash.replace('/edit', '')
+    await go(hash)
+    await waitFor((s) => s.main.includes('出品取り消し'), '本人の詳細')
+    assert.equal(await page.evaluate('fixture.reads.at(-1)'), true)
   })
 
   await test('通信はループバックのみ（外部への通信なし）', () => {

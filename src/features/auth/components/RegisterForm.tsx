@@ -11,7 +11,7 @@ import './auth.css'
 
 /**
  * メールアドレス・パスワードでの Firebase アカウント作成。成功するとログイン状態になり、GuestOnly が遷移させる。
- * アプリ側ユーザーの登録（POST /api/users）は ARCH-01 確定後に追加する（ここでは行わない）。
+ * アプリ側の登録は GuestOnly 内の Registration で再開できる。
  */
 export function RegisterForm() {
   const auth = useAuth()

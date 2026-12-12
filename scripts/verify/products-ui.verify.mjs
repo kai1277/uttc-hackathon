@@ -1,4 +1,4 @@
-// 商品一覧・商品詳細画面の検証（先行実装用のモックデータを使用。バックエンド・外部サービスには接続しない）。
+// 商品一覧・商品詳細画面の検証（ローカル通信モックを使用。バックエンド・外部サービスには接続しない）。
 // 実行: node scripts/verify/products-ui.verify.mjs
 //   Chrome の場所は CHROME_PATH で指定できる（既定は macOS の Google Chrome）。
 //
@@ -29,7 +29,7 @@ if (!existsSync(chromePath)) {
 
 const DIAG_MARKER = 'DIAG-MARKER-7f3a'
 const NONEXISTENT_ID = 'ffffffff-ffff-4fff-bfff-ffffffffffff'
-// モックデータの商品（src/features/products/mocks/products.ts と対応）
+// モックデータの商品（fixtures/catalog.mjs と対応）
 const PYTHON_BOOK = { id: '0b9f3c2e-7a41-4d6b-9c1e-2f8a5d3b6c01', title: 'Python入門 教科書', price: '1,800' }
 const NO_IMAGE = { id: '3e4f6071-ad74-4a9e-82f4-5cbd806e9f04', title: 'USB-C 充電器 65W' }
 const MULTI_IMAGE = { id: '50618293-cf96-4cc0-a4b6-7edfa280b106', title: 'デニムジャケット', images: 3 }
@@ -56,8 +56,13 @@ const tempDir = async (prefix) => {
 
 // ---- 配信 -----------------------------------------------------------------
 
+import {startMockApi} from './mock-api.mjs'
+import {categories} from './fixtures/catalog.mjs'
+const catId=name=>categories.find(c=>c.name===name).id
 async function buildAndPreview() {
-  delete process.env.VITE_API_BASE_URL // 商品画面は API の接続先に依存しない
+  const api=await startMockApi()
+ cleanup.defer(()=>api.close())
+ process.env.VITE_API_BASE_URL=api.url // 商品画面は API の接続先に依存しない
   const envDir = await tempDir('verify-env-')
   const outDir = await tempDir('verify-dist-')
   await build({ root, envDir, logLevel: 'error', build: { outDir, emptyOutDir: true } })
@@ -87,7 +92,9 @@ const replaceProductsApi = {
 }
 
 async function startFixtureDevServer() {
-  delete process.env.VITE_API_BASE_URL
+  const api=await startMockApi()
+ cleanup.defer(()=>api.close())
+ process.env.VITE_API_BASE_URL=api.url
   const envDir = await tempDir('verify-env-')
   const cacheDir = await tempDir('verify-vite-cache-')
   const port = await freePort()
@@ -330,11 +337,11 @@ try {
 
   console.log('商品一覧（本番ビルド）')
 
-  await test('ホームに見出し・サンプルデータの注記・12 件の商品カード（商品名・価格・カテゴリ）', async () => {
+  await test('ホームにサンプル注記なしで見出し・12 件の商品カード（商品名・価格・カテゴリ）', async () => {
     await open(page, `${baseUrl}/`)
     const p = await waitList(page)
     assert.equal(p.h1, '商品一覧')
-    assert.ok(p.text.includes('サンプルデータ'), 'サンプルデータである旨の注記がない')
+    assert.ok(!p.text.includes('サンプルデータ'))
     assert.equal(p.cards.length, 12)
     assert.ok(p.count.includes('12 件'), p.count)
     const book = p.cards.find((c) => c.title === PYTHON_BOOK.title)
@@ -391,10 +398,10 @@ try {
   await test('カテゴリ絞り込みが反映される', async () => {
     await open(page, `${baseUrl}/`)
     await waitList(page)
-    await choose(page, 'カテゴリ', '家電')
+    await choose(page, 'カテゴリ', catId('家電'))
     const p = await waitList(page, (s) => s.cards.length === 3)
     assert.ok(p.cards.every((c) => c.category === '家電'))
-    assert.equal(new URLSearchParams(p.search).get('category'), '家電')
+    assert.equal(new URLSearchParams(p.search).get('category'), catId('家電'))
   })
 
   await test('並び替え（価格の安い順・高い順）が反映され、カテゴリと組み合わせられる', async () => {
@@ -434,7 +441,7 @@ try {
     let p = await waitList(page)
     const check = (s) => {
       assert.equal(s.keyword, 'ノート')
-      assert.equal(s.category, '家電')
+      assert.equal(s.category, catId('家電'))
       assert.equal(s.sort, 'price-desc')
       assert.deepEqual(s.cards.map((c) => c.title), ['ノートパソコンスタンド'])
     }
@@ -479,7 +486,7 @@ try {
     assert.match(p.price, /^[¥￥]1,800$/)
     assert.equal(p.category, '本')
     assert.ok(p.description.includes('Python の入門書'))
-    assert.ok(p.description.includes('サンプル商品'))
+    assert.ok(!p.description.includes('サンプル商品'))
     assert.equal(p.mainImage.tag, 'IMG')
     assert.equal(p.mainImage.alt, `${PYTHON_BOOK.title}の画像`)
     assert.equal(p.thumbs.length, 0)
@@ -649,7 +656,7 @@ try {
     await clickText(page, 'main [role="alert"] button', '再試行')
     const p = await waitList(page, (s) => s.cards.length === 2)
     assert.equal(p.alert, '')
-    assert.equal(p.category, '本')
+    assert.equal(p.category, catId('本'))
   })
 
   await test('詳細の取得中・取得失敗の表示（戻り導線を維持）', async () => {

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useAuth } from '@/features/auth'
-import { ApiAbortError } from '@/lib/api-client'
+import { ApiAbortError, ApiNetworkError, ApiResponseFormatError, ApiError } from '@/lib/api-client'
 import type { BusyGuard } from '../hooks/use-busy-guard'
 import { useImageEntries } from '../hooks/use-image-entries'
 import { ImageUploadFailedError, useImageUploader } from '../hooks/use-image-uploader'
@@ -104,6 +104,7 @@ export function EditListingForm({ item, categories, guard, onNotice }: Props) {
           }
           patch.image_ids = imageIds
         }
+        if (!active()) return
         await updateItem.mutateAsync({ session, input: { itemId: item.id, patch } })
         if (!active()) return
         onNotice({ kind: 'success', text: '商品情報を保存しました。' })
@@ -117,6 +118,14 @@ export function EditListingForm({ item, categories, guard, onNotice }: Props) {
         if (code === 'invalid_image') images.clearUploadIds()
         if (code && STALE_CODES.includes(code)) {
           onNotice({ kind: 'warning', text: getListingErrorMessage(error) })
+          return
+        }
+        if (
+          error instanceof ApiNetworkError ||
+          error instanceof ApiResponseFormatError ||
+          (error instanceof ApiError && error.status >= 500)
+        ) {
+          setFormError('送信結果を確認できません。再送する前にマイページで出品状況を確認してください。')
           return
         }
         setFormError(getListingErrorMessage(error))
@@ -135,7 +144,13 @@ export function EditListingForm({ item, categories, guard, onNotice }: Props) {
         </p>
       )}
       <ListingImagesField images={images} error={imagesError} disabled={disabled} />
-      <ListingFormFields values={values} errors={errors} categories={categories} disabled={disabled} onChange={handleChange} />
+      <ListingFormFields
+        values={values}
+        errors={errors}
+        categories={categories}
+        disabled={disabled}
+        onChange={handleChange}
+      />
       <button type="submit" className="listing-submit" disabled={disabled || images.isChecking}>
         {uploader.uploading ? '画像をアップロード中…' : updateItem.isPending ? '保存中…' : '変更を保存する'}
       </button>

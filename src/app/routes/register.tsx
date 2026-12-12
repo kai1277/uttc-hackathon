@@ -1,6 +1,6 @@
 import { GuestOnly, RegisterForm } from '@/features/auth'
 
-// ユーザー登録（Firebase アカウントの作成まで。アプリ側ユーザーの登録は ARCH-01 確定後）。
+// Firebase アカウント作成後の内部登録は GuestOnly で扱う。
 export function RegisterRoute() {
   return (
     <section>

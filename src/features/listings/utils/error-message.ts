@@ -1,13 +1,6 @@
-import { ApiError } from '@/lib/api-client'
+import { ApiError, errorCode } from '@/lib/api-client'
 import { getPublicErrorMessage } from '@/lib/error-message'
-import { isRecord } from '@/utils/type-guards'
-
-/** エラーレスポンス {"error": {"code": ...}} の code（機械可読な分岐用）。message・details は表示・出力に使わない。 */
-export function getApiErrorCode(error: unknown): string | null {
-  if (!(error instanceof ApiError) || !isRecord(error.body) || !isRecord(error.body.error)) return null
-  const code = error.body.error.code
-  return typeof code === 'string' ? code : null
-}
+export const getApiErrorCode = errorCode
 
 // code ごとの固定文言（サーバーの message は使わない）
 const CODE_MESSAGES: Record<string, string> = {
@@ -24,6 +17,8 @@ const CODE_MESSAGES: Record<string, string> = {
   corrupted_image: '画像が壊れているため読み込めません',
   animated_image_not_supported: 'アニメーション画像は使用できません',
   upload_limit_exceeded: 'アップロード中の画像が上限に達しました。時間をおいて再度お試しください',
+  service_unavailable: 'サービスを一時的に利用できません',
+  ai_unavailable: '説明文を生成できません。時間をおいて再度お試しください',
   storage_unavailable: '画像の保存先を利用できません。時間をおいて再度お試しください',
   user_not_registered: 'ユーザー登録が完了していません',
   unauthorized: 'ログインの有効期限が切れました。再度ログインしてください',
@@ -32,7 +27,8 @@ const CODE_MESSAGES: Record<string, string> = {
 /** listings の画面に表示する文言。不明な場合は共通の固定文言（HTTP ステータスのみ）にする。 */
 export function getListingErrorMessage(error: unknown): string {
   const code = getApiErrorCode(error)
-  if (code && CODE_MESSAGES[code]) return CODE_MESSAGES[code]
-  if (error instanceof ApiError && error.status >= 500) return 'サーバーで問題が発生しました。時間をおいて再度お試しください'
+  if (code && Object.hasOwn(CODE_MESSAGES, code)) return CODE_MESSAGES[code]
+  if (error instanceof ApiError && error.status >= 500)
+    return 'サーバーで問題が発生しました。時間をおいて再度お試しください'
   return getPublicErrorMessage(error)
 }
