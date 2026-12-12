@@ -9,6 +9,7 @@ import { LoginRoute } from './routes/login'
 import { MypageRoute } from './routes/mypage'
 import { NotFoundRoute } from './routes/not-found'
 import { ProductDetailRoute } from './routes/product-detail'
+import { ProductEditRoute } from './routes/product-edit'
 import { ProductNewRoute } from './routes/product-new'
 import { RegisterRoute } from './routes/register'
 import { TransactionRoute } from './routes/transaction'
@@ -22,6 +23,7 @@ const router = createBrowserRouter([
       { path: paths.home.path, element: <HomeRoute /> },
       { path: paths.productDetail.path, element: <ProductDetailRoute /> },
       { path: paths.productNew.path, element: <RequireAuth><ProductNewRoute /></RequireAuth> },
+      { path: paths.productEdit.path, element: <RequireAuth><ProductEditRoute /></RequireAuth> },
       { path: paths.login.path, element: <LoginRoute /> },
       { path: paths.register.path, element: <RegisterRoute /> },
       { path: paths.mypage.path, element: <RequireAuth><MypageRoute /></RequireAuth> },
