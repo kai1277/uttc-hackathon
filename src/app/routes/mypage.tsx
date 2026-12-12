@@ -1,6 +1,6 @@
-import { PagePlaceholder } from '@/components/ui/PagePlaceholder'
+import { MypageView } from '@/features/mypage'
 
-// マイページ。認証方式の決定後、必要に応じてログイン必須のガードを追加する。
+// マイページ（router.tsx で RequireAuth により保護済み）。
 export function MypageRoute() {
-  return <PagePlaceholder title="マイページ" />
+  return <MypageView />
 }
