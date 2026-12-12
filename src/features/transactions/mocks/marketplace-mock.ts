@@ -131,6 +131,13 @@ function createInitialState(): State {
 
 let state = createInitialState()
 
+/** 暫定。編集モックの初期値として本人の販売中商品だけを渡す。 */
+export function getMockListingSeed(firebaseUid: string, itemId: string) {
+  const item = state.items.get(itemId)
+  if (!item || item.status !== 'listed' || item.seller_id !== ensureActor(firebaseUid).id) return null
+  return { name: item.name, price: item.price, imageId: item.image_id, imageUrl: PLACEHOLDER_IMAGE_URL }
+}
+
 /** 単調増加する現在時刻（同じミリ秒の作成でも並び順が安定するように）。 */
 function now(): string {
   state.clock = Math.max(state.clock + 1, Date.now())

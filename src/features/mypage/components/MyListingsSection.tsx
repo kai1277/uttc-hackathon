@@ -80,13 +80,8 @@ function MyItemRow({ item }: { item: MyItem }) {
         </span>
       )}
       <span className="mypage-item-body">
-        {item.status === 'withdrawn' ? (
-          <span className="mypage-item-name">{item.name}</span>
-        ) : (
-          <Link className="mypage-item-name" to={paths.productDetail.getHref(item.id)}>
-            {item.name}
-          </Link>
-        )}
+        <span className="mypage-item-name">{item.name}</span>
+        {item.status === 'listed' && <Link to={paths.productEdit.getHref(item.id)}>商品を編集する</Link>}
         <span className="mypage-item-meta">{formatPrice(item.price)}</span>
       </span>
       <StatusBadge kind="item" status={item.status} />

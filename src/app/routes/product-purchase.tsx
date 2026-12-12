@@ -4,8 +4,6 @@ import { Loading } from '@/components/ui/Loading'
 import { useMyProfile } from '@/features/mypage'
 import { ProductPurchaseView } from '@/features/transactions'
 
-// 購入確認画面（予定パス: /products/:productId/purchase）。
-// 【統合作業で対応】router.tsx・config/paths.ts への登録（RequireAuth で保護すること）と、商品詳細からの導線。
 // productId の検証は transactions feature 側で行う。出品者本人の判定に使う内部ユーザー ID は GET /api/me（暫定モック）から取得する。
 export function ProductPurchaseRoute() {
   const { productId } = useParams<'productId'>()

@@ -14,7 +14,7 @@ type ProductDetailViewProps = {
   productId: string | undefined
 }
 
-/** 商品詳細。購入・お気に入り等の操作は未実装のため表示しない。 */
+/** 商品詳細。公開モックに状態・出品者情報がないため、購入可否は購入確認画面で判定する。 */
 export function ProductDetailView({ productId: rawProductId }: ProductDetailViewProps) {
   const location = useLocation()
   const productId = parseProductId(rawProductId)
@@ -79,6 +79,7 @@ export function ProductDetailView({ productId: rawProductId }: ProductDetailView
           <p className="product-detail-category">{product.categoryLabel}</p>
           <h1 className="product-detail-title">{product.title}</h1>
           <p className="product-detail-price">{formatPrice(product.price)}</p>
+          <Link to={paths.productPurchase.getHref(product.id)}>購入確認へ進む</Link>
           <section className="product-detail-description">
             <h2>商品の説明</h2>
             <p>{product.description}</p>

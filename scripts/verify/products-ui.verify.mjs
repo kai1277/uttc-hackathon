@@ -485,10 +485,11 @@ try {
     assert.equal(p.thumbs.length, 0)
   })
 
-  await test('購入・お気に入り等の未実装機能のボタンを表示しない', async () => {
+  await test('購入確認リンクを表示し、お気に入り等の未実装機能のボタンを表示しない', async () => {
     const p = await page.evaluate(READ_DETAIL)
     assert.deepEqual(p.buttons, [])
-    for (const word of ['購入', 'カートに', 'お気に入り', '出品者に']) assert.ok(!p.text.includes(word), word)
+    assert.equal(await page.evaluate('document.querySelector(".product-detail a")?.pathname'), `/products/${PYTHON_BOOK.id}/purchase`)
+    for (const word of ['カートに', 'お気に入り', '出品者に']) assert.ok(!p.text.includes(word), word)
   })
 
   await test('複数画像はサムネイルで切り替えられる', async () => {
